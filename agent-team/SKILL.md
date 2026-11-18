@@ -23,10 +23,10 @@ When fast-paced parallel development requires coordinating multiple subsystems (
 
 1. **Root Orchestrator (Tier 1):** locks cross-domain public schemas, partitions 2–4 architectural domains, appoints high-efficiency tactical Domain Leads (prioritizing `pi/deepseek-official/deepseek-flash`), and adjudicates milestone integrations. The root never implements leaf code, nor does it inspect raw leaf logs.
 2. **Domain Leads (Tier 2):** agile, non-dramatic tactical orchestrators holding ownership over a single architectural domain (defaulting to cost-effective `codebuddy/deepseek-v4.1-flash`; fallback to native Pi). Each lead decomposes domain goals into atomic slices, coordinates 3–6 direct leaf workers, provides isolated scratch environments, and runs domain-level verification gates. Leads do not mutate shared public schemas unilaterally. Root and Domain Leads enforce Decentralized Leaf Autonomy: they verify definitions of done and final black-box acceptance, while local scratch configurations, ephemeral port allocations, and internal harness implementations remain fully decentralized to executing workers without serial micro-management.
-3. **Development Planning and Task Slicing:** development planning is led by `pi/deepseek-official/deepseek-flash` (thinking: `high`; fallback to other DeepSeek providers), framing end-to-end happy-path roadmaps and slicing active milestones into 3–6 atomic task contracts centered on single-transaction boundaries and bound to single-command E2E proofs. `pi/openai-codex/gpt-6-astra` provides non-blocking advisory input via `/skill:paseo-advisor` on invariant boundaries without serving as a mandatory approval gate.
-4. **Hardcore Technical Advisor Hotline:** when workers or leads encounter deep concurrency deadlocks, subtle protocol bugs, or irreducible algorithmic blocks, the lead consults an expert advisor (`pi/openai-codex/gpt-6-astra`, using `high` or `xhigh` reasoning as needed) via `/skill:paseo-advisor` for a read-only second opinion. This advisory consultation does not transfer orchestration control; the tactical lead retains exclusive ownership throughout without keeping heavy models in the orchestrator seat.
+3. **Development Planning and Task Slicing:** development planning is led by `pi/deepseek-official/deepseek-flash` (thinking: `high`; fallback to other DeepSeek providers), framing end-to-end happy-path roadmaps and slicing active milestones into 3–6 atomic task contracts centered on single-transaction boundaries and bound to single-command E2E proofs. `pi/openai-codex/gpt-6.2-astra` provides non-blocking advisory input via `/skill:paseo-advisor` on invariant boundaries without serving as a mandatory approval gate.
+4. **Hardcore Technical Advisor Hotline:** when workers or leads encounter deep concurrency deadlocks, subtle protocol bugs, or irreducible algorithmic blocks, the lead consults an expert advisor (`pi/openai-codex/gpt-6.2-astra`, using `high` or `xhigh` reasoning as needed) via `/skill:paseo-advisor` for a read-only second opinion. This advisory consultation does not transfer orchestration control; the tactical lead retains exclusive ownership throughout without keeping heavy models in the orchestrator seat.
 5. **Reasoning Effort Allocation:** orchestrators, leads, and routine planners default to `high` reasoning to maintain execution velocity and avoid debater spirals; reserve extreme reasoning (`xhigh` or `max`) strictly for deep technical deadlocks, subtle concurrency races, and formal cryptographic proofs.
-6. **Leaf Workers (Tier 3):** execute single bounded task contracts within dedicated worktrees. Primary implementation defaults to `pi/openai-codex/gpt-6.1-sol`, while low-difficulty repetitive tasks route to `pi/openai-codex/gpt-6.1-terra`. Leaf workers are hard-blocked from spawning further sub-agents (zero recursive delegation).
+6. **Leaf Workers (Tier 3):** execute single bounded task contracts within dedicated worktrees. Primary implementation defaults to `pi/openai-codex/gpt-6.2-sol`, while low-difficulty repetitive tasks route to `pi/openai-codex/gpt-6.1-terra`. Leaf workers are hard-blocked from spawning further sub-agents (zero recursive delegation).
 7. **Cascading Digest Isolation:** leaf workers submit only structured handoff manifests (`git diff --stat`, test commands, exit codes, and output summaries) to their Domain Lead; Domain Leads aggregate verified progress into concise milestone digests for the Root Orchestrator.
 8. **Hierarchical Worktree Lifecycle:** the mainline integrates domain branches; each Domain Lead operates one domain integration worktree; each leaf worker operates an ephemeral worktree. When a leaf task merges into the domain branch, its worktree and branch are immediately deleted. When a domain milestone merges to mainline, the root tags the recovery commit and retires the domain worktree.
 9. **Domain Deadlock Circuit Breaker:** when two consecutive leaf workers fail on the same task or oscillate between conflicting fixes, the Domain Lead halts the workstream, isolates the failed technical hypothesis, and escalates to the root for architectural re-adjudication.
@@ -68,24 +68,24 @@ Use these defaults only when the user has not specified the delegated agent's mo
 ### Model Specialization by Domain
 
 1. **Top-Level System Architecture & Invariant Modeling:**
-   - Use `pi/openai-codex/gpt-6-astra` (defaults to `high`; reserve extreme reasoning like `xhigh` strictly for hardcore deadlocks).
+   - Use `pi/openai-codex/gpt-6.2-astra` (defaults to `high`; reserve extreme reasoning like `xhigh` strictly for hardcore deadlocks).
    - Produce formal types, state machines, and interfaces (`Schema-as-Spec`), not speculative natural language.
 2. **Architecture Review & Slop Reduction:**
    - Use `antigravity/gemini-4-hydrogen-high` (via the official Antigravity CLI in Paseo; effort is encoded in the model ID, so omit `thinkingOptionId`).
    - Leverages true 1M+ context to review global dependencies, actively pruning over-defensive branches, redundant validation shims, and accidental complexity before code generation.
 3. **Development Planning & Scope Decomposition:**
    - **Primary Planning Engine:** use `pi/deepseek-official/deepseek-flash` (thinking: `high`; fallback to other DeepSeek providers like `codebuddy/deepseek-v4.1-flash`). Directly drives end-to-end milestone roadmaps, cuts legacy deadweight, anchors single-command E2E proofs, and decomposes active milestones into 3–6 atomic task contracts.
-   - **Advisory Invariant Reference:** consult `pi/openai-codex/gpt-6-astra` via `/skill:paseo-advisor` for supplementary reference on domain invariant boundaries and state-machine transitions. Astra acts strictly as an advisory consult, not as a mandatory blocking gatekeeper.
+   - **Advisory Invariant Reference:** consult `pi/openai-codex/gpt-6.2-astra` via `/skill:paseo-advisor` for supplementary reference on domain invariant boundaries and state-machine transitions. Astra acts strictly as an advisory consult, not as a mandatory blocking gatekeeper.
 4. **Tactical Orchestration Hierarchy:**
    - **Tier 1 Root Orchestrator:** use `pi/deepseek-official/deepseek-flash` (operating with a native 1M context window for high prefix-caching hit rates, cross-domain schema locking, and milestone convergence).
    - **Tier 2 Domain Leads:** default to `codebuddy/deepseek-v4.1-flash` (cost-effective tactical slicing, agile taskboard tracking, and worker supervision; fallback to Pi native if unavailable).
 5. **Hardcore Troubleshooting & Deadlock Breaking:**
-   - Consult `pi/openai-codex/gpt-6-astra` (thinking: `high`) via `/skill:paseo-advisor` as a focused read-only advisor for deep concurrency races, protocol subtleties, or irreducible deadlocks. The tactical lead retains full orchestration control throughout without transferring ownership or handing off the task.
+   - Consult `pi/openai-codex/gpt-6.2-astra` (thinking: `high`) via `/skill:paseo-advisor` as a focused read-only advisor for deep concurrency races, protocol subtleties, or irreducible deadlocks. The tactical lead retains full orchestration control throughout without transferring ownership or handing off the task.
 6. **Copywriting, Marketing, Product Documentation & Research:**
    - Use `antigravity/gemini-4-hydrogen-medium` for copy and `antigravity/gemini-4-hydrogen-high` for PRD and literature research (official CLI via Paseo; omit `thinkingOptionId`).
    - Natural phrasing, zero code-defense bias, and high synthesis throughput across large document sets.
 7. **Code Implementation & Working Models:**
-   - **Primary Working Model:** default to `pi/openai-codex/gpt-6.1-sol` (thinking: `high`). Handles non-trivial feature development, vertical slice TDD, complex refactoring, and state machine implementation.
+   - **Primary Working Model:** default to `pi/openai-codex/gpt-6.2-sol` (thinking: `high`). Handles non-trivial feature development, vertical slice TDD, complex refactoring, and state machine implementation.
    - **Low-Difficulty Repetitive Tasks:** route to `pi/openai-codex/gpt-6.1-terra` (thinking: `low` or `medium`). Reserved for boilerplate generation, mechanical edits, commit messages, and metadata updates.
 8. **Gateway Limitation Boundary:**
    - Third-party model packaging via multi-tenant proxy gateways (such as multi-tenant IDE AI suites) often truncates context windows to 16k–32k tokens and applies lossy background compression. Do not assign gateway-proxied third-party models as global orchestrators or multi-file planners; reserve them for localized single-file edits.
@@ -94,16 +94,16 @@ Use these defaults only when the user has not specified the delegated agent's mo
 
 | Delegated Work | Default Model | Reasoning Effort | Guidance |
 | --- | --- | --- | --- |
-| Top-level architecture | `pi/openai-codex/gpt-6-astra` | `high` | Model core schemas, state machine enums, and invariants. Defaults to `high`; reserve `xhigh` for hardcore deadlocks. |
+| Top-level architecture | `pi/openai-codex/gpt-6.2-astra` | `high` | Model core schemas, state machine enums, and invariants. Defaults to `high`; reserve `xhigh` for hardcore deadlocks. |
 | Architecture review | `antigravity/gemini-4-hydrogen-high` | In model ID | Review Astra drafts across global context; prune speculative defenses and accidental complexity. |
 | Development planning | `pi/deepseek-official/deepseek-flash` | `high` | Drive milestone roadmaps, atomic happy-path slices, and single-command E2E. DeepSeek fallback. |
-| Plan advisory consult | `pi/openai-codex/gpt-6-astra` | `high` | Optional advisory consult on invariant boundaries via `/skill:paseo-advisor`; non-blocking. |
+| Plan advisory consult | `pi/openai-codex/gpt-6.2-astra` | `high` | Optional advisory consult on invariant boundaries via `/skill:paseo-advisor`; non-blocking. |
 | Root orchestration (Tier 1) | `pi/deepseek-official/deepseek-flash` | `high` | Native Pi 1M context, contract locking, and milestone integration. |
 | Domain leads (Tier 2) | `codebuddy/deepseek-v4.1-flash` | `high` | Cost-effective domain agile slicing and taskboard tracking. Pi native fallback. |
 | Tactical task decomposition | `pi/deepseek-official/deepseek-flash` | `high` | Slice current milestone into 3–6 atomic task contracts under single-command E2E. |
-| Hardcore troubleshooting | `pi/openai-codex/gpt-6-astra` | `high` | Consult via `/skill:paseo-advisor` for read-only second opinions on deep concurrency and deadlocks without transferring orchestration control. |
+| Hardcore troubleshooting | `pi/openai-codex/gpt-6.2-astra` | `high` | Consult via `/skill:paseo-advisor` for read-only second opinions on deep concurrency and deadlocks without transferring orchestration control. |
 | Copywriting & marketing | `antigravity/gemini-4-hydrogen-medium` | In model ID | Natural human tone, engaging copy, and zero code-defense boilerplate. |
 | Product docs & PRDs | `antigravity/gemini-4-hydrogen-high` | In model ID | Synthesize user journeys, feature specifications, and clear acceptance boundaries. |
 | Research & literature | `antigravity/gemini-4-hydrogen-high` | In model ID | Macro-survey across long documents and web evidence; consult `chatgpt-chat` when extensive online search is required. |
-| Primary code implementation | `pi/openai-codex/gpt-6.1-sol` | `high` | Primary working model for vertical slice TDD and non-trivial features. |
+| Primary code implementation | `pi/openai-codex/gpt-6.2-sol` | `high` | Primary working model for vertical slice TDD and non-trivial features. |
 | Repetitive tasks & metadata | `pi/openai-codex/gpt-6.1-terra` | `low` | Reserved for low-difficulty repetitive tasks, boilerplate, and metadata. |
