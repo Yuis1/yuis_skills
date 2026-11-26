@@ -33,12 +33,11 @@ The project systematizes those lessons as a user-level `AGENTS.md` and a collect
 | Evolve services, data, or protocols | `arch-evolve` | Analyze architectural quanta and runtime coupling; plan Expand-Contract migrations and irreversible points |
 | Execute cross-module refactoring | `safe-refactor` | Replace old paths through working vertical slices, retiring intermediate slice branches and worktrees to avoid big-bang accumulation |
 | Accept complex or high-risk work | `review-evidence` | Tier review evidence by risk; freeze candidate versions and produce unified machine manifests without manual copying |
-| Determine whether verification truly proves a claim | `test-evidence` | Distinguish behavioral, static, and non-code evidence; enforce preflight probes, happy-path primacy, clean-room ephemeral sandboxes, and immutable test targets |
+| Determine whether verification truly proves a claim | `test-evidence` | Distinguish behavioral, static, and non-code evidence; enforce preflight probes, happy-path primacy, clean-room ephemeral sandboxes, real-user visual/continuity verification, and invariant test baselines |
 | Develop or improve Agent products | `agent-dev` | Govern Prompts, models, Schemas, tools, orchestration, and evaluations through deterministic tooling and behavioral benchmarks |
 | Organize parallel multi-Agent work and model delegation | `agent-team` | Coordinate two-tier domain leads, bounded task contracts, cognitive model assignments, canonical 4-state taskboards, stub-decoupled delivery, and worktree isolation |
 | Reframe and rewrite constrained prompts | `ambitious-prompt-rewrite` | Elevate routine tasks across altitude, depth, and range into professional, durable directives |
 | Establish, mutate, or govern IaC control planes | `iac-control-plane` | Scaffold infrastructure repositories, isolate multi-cloud roots, enforce playbook SSOT and execution boundaries, manage secrets, and govern human-machine co-reading documentation |
-| Research a frontier or difficult question separable from repository files that needs extensive online literature | `chatgpt-chat` | Consult ChatGPT Web through the user's existing Edge/Chrome Profile |
 
 Common combinations:
 
@@ -59,11 +58,11 @@ Inspired by Felix Rieseberg's essay [*How to be more ambitious: A tutorial for h
 Frontier benchmarks (SlopCodeBench) and multi-agent operations reveal that applying heavy reasoning models unconditionally produces severe verbosity expansion, self-debate spirals, and over-defensive code bloat ("xhigh considered harmful"). This skill pairs models by cognitive archetype rather than raw compute cost:
 
 - **Top-Level Invariant Modeling:** `pi/openai-codex/gpt-6.2-astra` drafts formal schemas, state machines, and interfaces (`Schema-as-Spec`), with `high` reasoning by default;
-- **Macro De-bloat Review:** `antigravity/gemini-4-hydrogen-high` (via the official Antigravity CLI in Paseo) reviews global dependencies across the project context, actively pruning speculative defenses and accidental complexity;
-- **Development Planning & Slicing:** native `pi/deepseek-official/deepseek-flash` drives milestone roadmaps, atomic happy-path slices, and single-command E2E verification (empirically validated in [Frontier Model Planning Benchmark](docs/benchmarks/model-planning-benchmark-2026-11.md)), while `pi/openai-codex/gpt-6.2-astra` provides non-blocking invariant reference;
+- **Architecture Review & Refactoring Evaluation:** `pi/antigravity/gemini-4-neon` (thinking: `high`, preferring `pi/antigravity/*`; or official Antigravity CLI `antigravity/gemini-4-carbon` / `antigravity/gemini-4-neon` at `high`) audits global dependencies, evaluates refactoring scope, and prunes speculative defenses and accidental complexity;
+- **Development Planning & Slicing:** `pi/antigravity/gemini-4-neon` (thinking: `high`; or official CLI `antigravity/gemini-4-carbon` / `antigravity/gemini-4-neon` at `high`) serves as the primary planning engine driving milestone roadmaps, atomic happy-path slices, and single-command E2E verification, while `pi/openai-codex/gpt-6.2-astra` provides non-blocking invariant reference;
 - **Tactical Orchestration:** native `pi/deepseek-official/deepseek-flash` serves as Tier 1 Root, while cost-effective `codebuddy/deepseek-v4.1-flash` manages Tier 2 Domain Leads;
 - **Code Implementation:** `pi/openai-codex/gpt-6.2-sol` serves as the primary working model for non-trivial implementation and TDD, while `pi/openai-codex/gpt-6.1-terra` handles low-difficulty repetitive tasks;
-- **Copywriting, Product Specs & Research:** `antigravity/gemini-4-hydrogen-medium` handles marketing copy; `antigravity/gemini-4-hydrogen-high` handles product documentation, user journeys, and literature synthesis;
+- **Independent UX Walkthrough, Copywriting, Product Specs & Research:** `pi/antigravity/gemini-4-hydrogen` (`high`; official CLI fallback `antigravity/gemini-4-hydrogen-high`) runs independent user-perspective UX walkthroughs, product documentation, user journeys, and literature synthesis; `pi/antigravity/gemini-4-hydrogen` (`medium`; official CLI fallback `antigravity/gemini-4-hydrogen-medium`) handles marketing copy;
 - **Hardcore Troubleshooting:** `pi/openai-codex/gpt-6.2-astra` provides read-only second opinions via `/skill:paseo-advisor` for deep concurrency deadlocks and protocol bugs, while the tactical lead retains complete orchestration ownership without handoff.
 
 After installation, an Agent can select Skills from the task and their descriptions, or you can name a Skill explicitly in your Prompt. Do not preload the entire collection before every task.
@@ -87,7 +86,7 @@ Only cross-project principles and hard constraints stay in persistent context; c
 
 | Source | Skills used by `AGENTS.md` | Purpose |
 |---|---|---|
-| This repository | `system-design`, `arch-guard`, `arch-evolve`, `safe-refactor`, `review-evidence`, `test-evidence`, `agent-dev`, `agent-team`, `ambitious-prompt-rewrite`, `chatgpt-chat`, `iac-control-plane` | System architecture, evolution, automated enforcement, refactoring, evidence, Agent collaboration, cognitive model delegation, and prompt elevation |
+| This repository | `system-design`, `arch-guard`, `arch-evolve`, `safe-refactor`, `review-evidence`, `test-evidence`, `agent-dev`, `agent-team`, `ambitious-prompt-rewrite`, `iac-control-plane` | System architecture, evolution, automated enforcement, refactoring, evidence, Agent collaboration, cognitive model delegation, and prompt elevation |
 | [`mattpocock/skills`](https://github.com/mattpocock/skills) | `codebase-design`, `grill-me`, `grill-with-docs`, `prototype`, `to-spec`, `to-tickets`, `wayfinder`, `implement`, `ask-matt`, `research`, `code-review`, `tdd`, `diagnosing-bugs`, `improve-codebase-architecture`, `pr`, `retro`, `to-questionnaire`, `wait-what`, `wizard` | Requirements alignment, planning, implementation, testing, diagnosis, code review, PR authoring, and session retrospectives |
 | [`Leonxlnx/taste-skill`](https://github.com/Leonxlnx/taste-skill) | `design-taste-frontend` | Anti-slop art direction, macro layout variance, and real-browser inspection for web pages and app screens |
 | [`nextlevelbuilder/ui-ux-pro-max-skill`](https://github.com/nextlevelbuilder/ui-ux-pro-max-skill) | `ui-ux-pro-max` | Offline BM25 vertical domain palettes, typography systems, and interaction guidelines |
@@ -109,7 +108,6 @@ English and Simplified Chinese are equal-authority mirrors. Contributors may sta
 - A Skill keeps both languages in the same directory so scripts, assets, references, installation paths, and Skill identity remain shared.
 - The only discoverable Skill entry is `SKILL.md`. A localized mirror is reference documentation, not a second Skill, which avoids duplicate-name discovery and divergence between two installed packages.
 - Each `SKILL.md` and its Chinese mirror provide reciprocal language links.
-- `chatgpt-chat` is intentionally English-only because its normal workflow does not ask the user to write a Prompt. It is the sole documented exception.
 - Structural checks detect missing mirrors and drift-prone differences in headings, code blocks, links, paths, commands, and normative markers. Human or semantic review remains responsible for linguistic quality and meaning equivalence.
 
 Neither language is a translation branch or a secondary source. If a proposed edit cannot be mirrored without changing meaning, stop and resolve the underlying content decision before merging. See the [bilingual maintenance contract](docs/bilingual-maintenance.md) for the editing workflow and validation boundary.
@@ -127,7 +125,7 @@ cd yuis_skills
 skills=(
   system-design arch-guard arch-evolve safe-refactor
   review-evidence test-evidence agent-dev agent-team
-  ambitious-prompt-rewrite chatgpt-chat iac-control-plane
+  ambitious-prompt-rewrite iac-control-plane
 )
 repo_dir="$(pwd -P)"
 
@@ -194,7 +192,7 @@ Publish one way from this repository through Ansible or another configuration-ma
 
 ## Security
 
-Agent Skills influence an Agent's judgment and actions; read them before installation. Except for `chatgpt-chat`, the Skills in this repository contain instructions and metadata only. `chatgpt-chat` controls the user's existing Edge/Chrome Profile through the Playwriter extension so it can reuse the authenticated session. The extension has broad page-control capability; although the skill workflow operates only on ChatGPT tabs that it creates, review its credential boundary separately before installation and enablement.
+Agent Skills influence an Agent's judgment and actions; read them before installation. The Skills in this repository contain instructions and metadata only.
 
 We also recommend combining `trash-cli`, [DCG](https://github.com/Dicklesworthstone/destructive_command_guard), BTRFS snapshots, and off-site backups as a defense-in-depth safety foundation.
 

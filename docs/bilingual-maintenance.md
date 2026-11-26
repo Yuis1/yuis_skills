@@ -9,7 +9,6 @@ English and Simplified Chinese documents in this repository are equal-authority 
 - Default, discoverable files use English: `README.md`, `AGENTS.md`, and `SKILL.md`.
 - Chinese mirrors append `.zh-CN.md` in the same directory.
 - A localized Skill mirror remains reference documentation rather than a second discoverable Skill, so both languages share one Skill identity, installation path, scripts, assets, and references.
-- `chatgpt-chat` is the sole English-only exception because its normal workflow does not ask the user to write a Prompt.
 
 ## Editing Workflow
 

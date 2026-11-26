@@ -40,7 +40,7 @@ Use fresh review context, specifications, and the machine manifest; passing auth
 
 1. Independently confirm change boundaries, Owners, and true dependency closures.
 2. Sample critical verification commands by risk rather than mechanically repeating all tests.
-3. Execute forensic test audits and contract checks: verify that assertions were not softened, skipped, or hardcoded to bypass failures, adding structural checks for boundary leakage, forwarding, and change amplification only where affected scope demands them.
+3. Execute forensic test audits and contract checks: verify that invariant assertions were not softened, skipped, or hardcoded to bypass failures—while flagging brittle copy-locking tests or static-snapshot-only UI checks that mask bad UX or broken foreground/lifecycle flows—and add structural checks for boundary leakage, forwarding, and change amplification only where affected scope demands them.
 4. Classify failures explicitly: regression in this change, pre-existing baseline defect, test-suite flaw, flaky test, environment breakdown, or unexecuted.
 5. Record skipped, unexecuted, or under-evidenced items as “unproven”; do not report them as passed.
 

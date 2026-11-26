@@ -12,7 +12,6 @@ ROOT = Path(__file__).resolve().parents[2]
 SKILL_DIRS = tuple(
     path.parent
     for path in sorted(ROOT.glob("*/SKILL.md"))
-    if path.parent.name != "chatgpt-chat"
 )
 PAIRS = (
     (ROOT / "README.md", ROOT / "README.zh-CN.md"),
@@ -133,16 +132,12 @@ def main() -> int:
         if untranslated:
             errors.append(f"possible untranslated English prose in {relative(chinese)}: {list(untranslated)}")
 
-    localized_skill = ROOT / "chatgpt-chat/SKILL.zh-CN.md"
-    if localized_skill.exists():
-        errors.append("chatgpt-chat is the English-only exception and must not have SKILL.zh-CN.md")
-
     if errors:
         print("Bilingual documentation checks failed:", file=sys.stderr)
         for error in errors:
             print(f"- {error}", file=sys.stderr)
         return 1
-    print(f"Bilingual documentation checks passed ({len(PAIRS)} mirrored pairs; chatgpt-chat English-only).")
+    print(f"Bilingual documentation checks passed ({len(PAIRS)} mirrored pairs).")
     return 0
 
 

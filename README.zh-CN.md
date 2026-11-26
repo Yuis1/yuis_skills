@@ -33,12 +33,11 @@
 | 演进服务、数据或协议 | `arch-evolve` | 分析架构量子与运行耦合，规划 Expand-Contract 和不可逆点 |
 | 执行跨模块重构 | `safe-refactor` | 用可运行的纵向切片替换旧路径，及时退役中间切片分支与工作树，避免大爆炸重构与负债积压 |
 | 验收复杂或高风险任务 | `review-evidence` | 按风险对复审证据分级，冻结候选版本并生成统一机器事实清单 |
-| 判断验证是否真正成立 | `test-evidence` | 区分证据能力边界，落实前置环境探针、主干黄金路径优先、无状态瞬态沙箱与不可变测试目标 |
+| 判断验证是否真正成立 | `test-evidence` | 区分证据能力边界，落实前置环境探针、主干黄金路径优先、无状态瞬态沙箱、真实连续交互与视觉核验，以及不变量测试基线 |
 | 开发或优化 Agent 产品 | `agent-dev` | 版本化治理 Prompt、模型、Schema、工具、编排及确定性评测基准 |
 | 组织多 Agent 并行工作与模型认知委派 | `agent-team` | 组织二级总控与领域领队，管理任务契约、模型认知委派矩阵、极简 4 态看板、重型依赖桩化解耦与工作树隔离 |
 | 重构并重写受限的提示词 | `ambitious-prompt-rewrite` | 在高度、深度与广度上将平庸任务升维为专业级自闭环指令 |
 | 建立、变更或治理 IaC 控制面 | `iac-control-plane` | 脚手架基础设施仓库、隔离多云根模块、强制剧本 SSOT 与执行边界、隔离机密并治理人机共读运维文档 |
-| 研究可与仓库文件分析分离、前沿或有难度且需大量在线文献的问题 | `chatgpt-chat` | 通过用户现有 Edge/Chrome Profile 咨询 ChatGPT Web |
 
 常见组合：
 
@@ -59,11 +58,11 @@
 前沿基准评测（如 SlopCodeBench）与多智能体实战表明：无条件将高推理大模型推至顶格（xhigh）会导致严重的自我辩论死循环、废话膨胀与过度防御的样板代码。`agent-team` 依据认知原型对模型进行精准解耦与协同：
 
 - **顶层架构与不变量建模：** 由 `pi/openai-codex/gpt-6.2-astra` 主笔形式化 Schema、状态机枚举与接口契约（`Schema-as-Spec`），默认采用 `high` 推理强度；
-- **宏观审查与瘦身去油腻：** 由 `antigravity/gemini-4-hydrogen-high`（通过 Paseo 的官方 Antigravity CLI 通道）依托全局上下文视野审视跨模块依赖，主动识别并剔除推测性防御分支与偶然复杂度；
-- **开发计划与任务切片拆解：** 由 Pi 原厂 `pi/deepseek-official/deepseek-flash` 主导里程碑规划、主干黄金路径与单命令 E2E 原子切片（实测验证见[前沿模型规划评测报告](docs/benchmarks/model-planning-benchmark-2026-11.zh-CN.md)），并由 `pi/openai-codex/gpt-6.2-astra` 提供非阻塞式架构参考；
+- **架构审查与重构评估：** 由 `pi/antigravity/gemini-4-neon`（思考等级：`high`，Antigravity 系列优先 `pi/antigravity/*`；或官方 CLI 通道 `antigravity/gemini-4-carbon` / `antigravity/gemini-4-neon`，`high`）依托全局上下文审视跨模块依赖、评估重构方案，主动识别并剔除推测性防御分支与偶然复杂度；
+- **开发计划与任务切片拆解：** 由 `pi/antigravity/gemini-4-neon`（思考等级：`high`；或官方 CLI `antigravity/gemini-4-carbon` / `antigravity/gemini-4-neon`，`high`）担任计划规划主笔引擎，主导里程碑路线图、主干黄金路径与单命令 E2E 原子切片，并由 `pi/openai-codex/gpt-6.2-astra` 提供非阻塞式架构参考；
 - **战术总控与领域领队：** 由 Pi 原厂 `pi/deepseek-official/deepseek-flash` 担任一级总控，二级领域领队默认采用兼具成本优势的 `codebuddy/deepseek-v4.1-flash`；
 - **核心代码实现与干活分工：** 由 `pi/openai-codex/gpt-6.2-sol` 担任核心业务开发与 TDD 默认干活主力，仅低难度重复性任务走 `pi/openai-codex/gpt-6.1-terra`；
-- **日常文案、产品定义与调研：** 由 `antigravity/gemini-4-hydrogen-medium` 承担文案宣发，`antigravity/gemini-4-hydrogen-high` 承担 PRD 需求梳理、用户旅程与文献调研；
+- **独立用户体验走查、文案、产品定义与调研：** 由 `pi/antigravity/gemini-4-hydrogen`（`high`；官方 CLI 兜底 `antigravity/gemini-4-hydrogen-high`）承担独立用户体验走查、PRD 需求梳理、用户旅程与文献调研，`pi/antigravity/gemini-4-hydrogen`（`medium`；官方 CLI 兜底 `antigravity/gemini-4-hydrogen-medium`）承担文案宣发；
 - **疑难硬核排障热线：** 遭遇深水区并发死锁或底层协议缺陷时，通过 `/skill:paseo-advisor` 咨询 `pi/openai-codex/gpt-6.2-astra` 获取只读专家第二意见，战术领队始终保留编排主控权且不交接。
 
 安装后，Agent 可以根据任务和技能描述自动选择；也可以在 Prompt 中明确指定技能。不要在每次任务前预加载整套技能。
@@ -87,7 +86,7 @@
 
 | 来源 | `AGENTS.md` 使用的技能 | 作用 |
 |---|---|---|
-| 本仓库 | `system-design`、`arch-guard`、`arch-evolve`、`safe-refactor`、`review-evidence`、`test-evidence`、`agent-dev`、`agent-team`、`ambitious-prompt-rewrite`、`chatgpt-chat`、`iac-control-plane` | 系统架构、演进、自动守护、重构、证据、Agent 协作、模型认知委派与提示词升维 |
+| 本仓库 | `system-design`、`arch-guard`、`arch-evolve`、`safe-refactor`、`review-evidence`、`test-evidence`、`agent-dev`、`agent-team`、`ambitious-prompt-rewrite`、`iac-control-plane` | 系统架构、演进、自动守护、重构、证据、Agent 协作、模型认知委派与提示词升维 |
 | [`mattpocock/skills`](https://github.com/mattpocock/skills) | `codebase-design`、`grill-me`、`grill-with-docs`、`prototype`、`to-spec`、`to-tickets`、`wayfinder`、`implement`、`ask-matt`、`research`、`code-review`、`tdd`、`diagnosing-bugs`、`improve-codebase-architecture`、`pr`、`retro`、`to-questionnaire`、`wait-what`、`wizard` | 需求对齐、规划、实现、测试、诊断、代码复审、PR 编写与会话复盘 |
 | [`Leonxlnx/taste-skill`](https://github.com/Leonxlnx/taste-skill) | `design-taste-frontend` | 反 AI 模板化先锋视觉、宏观方差打破、网页与应用界面真实浏览器截屏评审 |
 | [`nextlevelbuilder/ui-ux-pro-max-skill`](https://github.com/nextlevelbuilder/ui-ux-pro-max-skill) | `ui-ux-pro-max` | 本地 BM25 垂直行业调色板、字体搭配与交互设计指南检索底座 |
@@ -109,7 +108,6 @@
 - 同一技能的两种语言放在同一个目录中，共用脚本、资源、参考资料、安装路径和技能身份。
 - 只有 `SKILL.md` 是可发现的技能入口。本地化镜像属于参考文档，不是第二个技能，从而避免同名技能冲突和两套安装包之间的分叉。
 - 每份 `SKILL.md` 与其中文镜像都提供双向语言链接。
-- `chatgpt-chat` 的正常工作流不需要用户编写 Prompt，因此有意仅保留英文版；这是唯一有文档记录的例外。
 - 结构检查负责发现镜像缺失，以及标题、代码块、链接、路径、命令和规范性标记等易分叉内容的差异；语言质量和语义等价仍须由人工或语义复审保证。
 
 任何一种语言都不是翻译分支或次级事实源。如果一项修改无法在不改变含义的前提下同步到另一版本，应停止合并并先解决底层内容决策。修改流程和验证边界详见[双语维护契约](docs/bilingual-maintenance.zh-CN.md)。
@@ -127,7 +125,7 @@ cd yuis_skills
 skills=(
   system-design arch-guard arch-evolve safe-refactor
   review-evidence test-evidence agent-dev agent-team
-  ambitious-prompt-rewrite chatgpt-chat iac-control-plane
+  ambitious-prompt-rewrite iac-control-plane
 )
 repo_dir="$(pwd -P)"
 
@@ -194,7 +192,7 @@ npx skills@latest add ../hallmark --global --skill hallmark
 
 ## 安全说明
 
-Agent Skills 会影响 Agent 的判断和操作，安装前请先阅读内容。除 `chatgpt-chat` 外，本仓库技能仅包含指令和元数据；`chatgpt-chat` 通过 Playwriter 扩展操作用户现有 Edge/Chrome Profile，以沿用登录状态。扩展具有广泛页面控制能力，虽然技能流程只操作自己创建的 ChatGPT 标签页，安装与启用前仍应单独复核其凭据边界。
+Agent Skills 会影响 Agent 的判断和操作，安装前请先阅读内容。本仓库的技能仅包含指令和元数据。
 
 另外建议使用 `trash-cli`、[DCG](https://github.com/Dicklesworthstone/destructive_command_guard)、BTRFS 快照和异地备份，共同构成纵深防御体系。
 
