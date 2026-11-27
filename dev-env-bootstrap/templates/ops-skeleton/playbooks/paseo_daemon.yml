@@ -1,0 +1,8 @@
+---
+- name: Converge Tailscale overlay network and Paseo daemon security (Stage 4 & 5)
+  hosts: all
+  gather_facts: true
+  roles:
+    - role: tailscale_client
+      when: paseo_mobile_connect_mode | default('tailscale') == 'tailscale'
+    - role: paseo_daemon

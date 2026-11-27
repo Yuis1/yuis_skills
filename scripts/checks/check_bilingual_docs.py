@@ -26,6 +26,9 @@ PAIRS = (
     (ROOT / "system-design/REVIEW.md", ROOT / "system-design/REVIEW.zh-CN.md"),
     (ROOT / "test-evidence/LEGACY.md", ROOT / "test-evidence/LEGACY.zh-CN.md"),
     (ROOT / "iac-control-plane/SCAFFOLD.md", ROOT / "iac-control-plane/SCAFFOLD.zh-CN.md"),
+    (ROOT / "dev-env-bootstrap/references/BOOTSTRAP_DAG.md", ROOT / "dev-env-bootstrap/references/BOOTSTRAP_DAG.zh-CN.md"),
+    (ROOT / "dev-env-bootstrap/references/WORKSPACE_CONTRACT.md", ROOT / "dev-env-bootstrap/references/WORKSPACE_CONTRACT.zh-CN.md"),
+    (ROOT / "dev-env-bootstrap/references/TROUBLESHOOTING.md", ROOT / "dev-env-bootstrap/references/TROUBLESHOOTING.zh-CN.md"),
 )
 INLINE_CODE_PATTERN = re.compile(r"`([^`\n]+)`")
 URL_PATTERN = re.compile(r"https?://[^\s)>]+")

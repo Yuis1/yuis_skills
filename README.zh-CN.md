@@ -6,64 +6,42 @@
 
 > **目标：** 通过“需求对齐 → 架构决策 → Agent 团队实现 → 对抗性评审与改进 → 质量检查 → 人类反馈 → 经验沉淀为规则”的持续循环，让 Coding Agent 在大型复杂工程中有效发挥作用。
 
-本项目总结了本人长期使用 AI 开发复杂系统时遇到的典型问题：
+本项目提炼了长期使用 AI 开发复杂系统时遇到的典型失效模式：
 
-- **代码腐化与复杂度失控：** 巨型文件、圈复杂度上升、正则与补丁堆叠、未经需求支持的抽象、过度防御性代码与失去用途的遗留代码
-- **架构反模式：** 职责过载的入口、业务事实归属不清、依赖方向失控、浅模块、接口复杂、跨架构层的一次性大规模重构
-- **虚假完成与测试作弊：** 仅为满足“先失败”流程而制造的失败测试、通过放宽断言或注入跳过标记换取假性测试通过、牺牲用户体验换取 Bug 修复
-- **上下文腐败与协调内耗：** 冗长多小时会话导致的推理降智、数十个分支与工作树无序蔓延且未治理、跨端并行导致的接口漂移、总控退化为臃肿的传话筒与会话垃圾桶
-- **治理官僚化与元工作膨胀：** 智能体陷入层层嵌套的流程仪式——生成数百个关闭单、清单和样本文件，在自我审查的文山会海中消耗数亿 Token，却连续多个提交未推进产品核心源码路径
-- **未发布软件的幽灵历史兼容：** 把尚无真实生产用户的绿地代码当成不可破坏的线上遗留系统——在零用户阶段硬写上百个顺序 Migration、六代多版本 Schema 兼容垫片（v1/v2/v6）与禁止降级触发器
-- **验证剧场与过度防御偏门死磕：** 执念于万分之一概率的极端灾难场景（如写入中途掉电、极端时钟倾斜、级联故障重放），甚至为测试 Mock 和测试夹具自身的防御边界写测试，严重挤占核心主路径研发
-- **测试脚手架泥潭与调试死循环：** 子智能体各自重复造轮子编写脆弱的测试运行器，陷入端口冲突、TIME_WAIT 假报警与僵尸进程残留，甚至在清理逻辑中误删共享测试数据库
-- **切片假闭环与异步瞬态抢跑：** 仅凭解耦的后端单元测试与前端组件 Mock 通过就宣布功能完成，而未 Mock 的端到端真实全链路长期处于失败状态；在异步网络请求飞渡的过渡态（In-Flight）中抢跑断言误报写丢失，或拿着只读 GET 探针草率证明写入就绪并盲目拉起整栈
-- **反馈机制不够系统：** 动手前未对齐、缺乏架构守护与代码质量门控、设计判断欠佳、Bug 证据未持久化
-- **Prompt 与文档写作缺陷：** 暴露内部思考、缺乏叙事结构、使用缺乏共同理解的术语
+- **代码腐化与未发布软件的幽灵历史兼容：** 巨型文件、圈复杂度上升、正则与补丁堆叠、未经需求支持的抽象、过度防御性代码、失去用途的遗留路径，以及把零生产用户的未发布绿地代码当成遗留系统硬写多版本兼容垫片（`v1`/`v2`/`v6`）
+- **架构反模式：** 职责过载的入口、业务事实归属不清、依赖方向失控、浅模块、跨团队并行导致的接口漂移，以及跨架构层的一次性大爆炸重构
+- **虚假完成、验证剧场与测试脚手架泥潭：** 通过放宽断言或注入跳过标记制造假性通过、把易变文案或坏体验锁死为脆弱断言、执念于万分之一极端灾难场景或为 Mock 自身写测试却放任未 Mock 的端到端主干路径损坏、在异步请求飞渡瞬态抢跑断言，以及在自造测试运行器中陷入端口冲突与僵尸进程死循环
+- **上下文腐败、协调内耗与治理官僚化：** 冗长多小时会话导致的推理降智、分支与工作树无序蔓延、总控退化为臃肿的传话筒，以及智能体在层层嵌套的自我审查、关闭单和跟踪清单上空耗数亿 Token 却未推进产品核心代码
+- **反馈机制不够系统：** 动手前未对齐、缺乏自动化架构守护与代码质量门控、设计判断欠佳、Bug 证据未持久化
+- **Prompt 与文档写作缺陷：** 将前沿模型局限于平庸的单步局部任务、暴露内部思考、缺乏叙事结构、使用缺乏共同领域模型的术语
 
-本项目将上述经验系统化，整理为用户级 `AGENTS.md` 与一组可被 Agent 自动发现、按需加载、独立执行和组合使用的 Skills。
+本项目将上述经验收敛为两层结构：
 
-`AGENTS.md` 负责承载跨项目稳定原则、安全约束和全局工作偏好；具体操作流程则拆分为架构设计、架构演进、自动守护、安全重构、测试证据、复杂任务复审、Agent 产品治理、多 Agent 协作等场景化技能。
+1. **用户级 [`AGENTS.md`](./AGENTS.md)：** 承载跨项目稳定原则、安全底线和全局工作流默认偏好，保留在常驻上下文中。
+2. **模块化 Skills：** 承载系统架构、自动守护、架构演进、安全重构、测试与复审证据、Agent 产品治理、多 Agent 协同、提示词升维、IaC 控制面及新工作站一次性自举等按需加载的具体规程。
 
-## 使用场景
+## 技能目录与使用场景
 
 | 场景 | 技能 | 解决问题 |
 |---|---|---|
-| 设计或评审系统结构 | `system-design` | 划分业务 Owner、边界和组件，校验依赖方向、架构不变量、绿地 Schema 折叠与契约先行锁定 |
-| 把架构规则接入自动化 | `arch-guard` | 设计架构测试、CI Gate、基线棘轮和例外机制 |
-| 演进服务、数据或协议 | `arch-evolve` | 分析架构量子与运行耦合，规划 Expand-Contract 和不可逆点 |
-| 执行跨模块重构 | `safe-refactor` | 用可运行的纵向切片替换旧路径，及时退役中间切片分支与工作树，避免大爆炸重构与负债积压 |
-| 验收复杂或高风险任务 | `review-evidence` | 按风险对复审证据分级，冻结候选版本并生成统一机器事实清单 |
-| 判断验证是否真正成立 | `test-evidence` | 区分证据能力边界，落实前置环境探针、主干黄金路径优先、无状态瞬态沙箱、真实连续交互与视觉核验，以及不变量测试基线 |
-| 开发或优化 Agent 产品 | `agent-dev` | 版本化治理 Prompt、模型、Schema、工具、编排及确定性评测基准 |
-| 组织多 Agent 并行工作与模型认知委派 | `agent-team` | 组织二级总控与领域领队，管理任务契约、模型认知委派矩阵、极简 4 态看板、重型依赖桩化解耦与工作树隔离 |
-| 重构并重写受限的提示词 | `ambitious-prompt-rewrite` | 在高度、深度与广度上将平庸任务升维为专业级自闭环指令 |
-| 建立、变更或治理 IaC 控制面 | `iac-control-plane` | 脚手架基础设施仓库、隔离多云根模块、强制剧本 SSOT 与执行边界、隔离机密并治理人机共读运维文档 |
+| 设计或评审系统结构 | [`system-design`](system-design/SKILL.zh-CN.md) | 划分业务 Owner、边界和组件，校验依赖方向、架构不变量、绿地 Schema 折叠与契约先行锁定 |
+| 把架构规则接入自动化 | [`arch-guard`](arch-guard/SKILL.zh-CN.md) | 设计架构测试、CI Gate、基线棘轮和例外机制 |
+| 演进服务、数据或协议 | [`arch-evolve`](arch-evolve/SKILL.zh-CN.md) | 分析架构量子与运行耦合，规划 Expand-Contract 和不可逆点 |
+| 执行跨模块重构 | [`safe-refactor`](safe-refactor/SKILL.zh-CN.md) | 用可运行的纵向切片替换旧路径，及时退役中间切片分支与工作树，避免大爆炸重构与负债积压 |
+| 验收复杂或高风险任务 | [`review-evidence`](review-evidence/SKILL.zh-CN.md) | 按风险对复审证据分级，冻结候选版本并生成统一机器事实清单 |
+| 判断验证是否真正成立 | [`test-evidence`](test-evidence/SKILL.zh-CN.md) | 区分证据能力边界，落实前置环境探针、主干黄金路径优先、无状态瞬态沙箱、真实连续交互与视觉核验，以及不变量测试基线 |
+| 开发或优化 Agent 产品 | [`agent-dev`](agent-dev/SKILL.zh-CN.md) | 版本化治理 Prompt、模型、Schema、工具、编排及确定性评测基准 |
+| 组织多 Agent 并行工作与模型认知委派 | [`agent-team`](agent-team/SKILL.zh-CN.md) | 组织二级总控与领域领队，管理任务契约、模型认知委派矩阵、极简 4 态看板、重型依赖桩化解耦与工作树隔离 |
+| 重构并重写受限的提示词 | [`ambitious-prompt-rewrite`](ambitious-prompt-rewrite/SKILL.zh-CN.md) | 在高度、深度与广度上将平庸任务升维为专业级自闭环指令 |
+| 建立、变更或治理 IaC 控制面 | [`iac-control-plane`](iac-control-plane/SKILL.zh-CN.md) | 脚手架基础设施仓库、隔离多云根模块、强制剧本 SSOT 与执行边界、隔离机密并治理人机共读运维文档 |
+| 初始化多 Agent 编程工作站（`bootstrap-only`） | [`dev-env-bootstrap`](dev-env-bootstrap/SKILL.zh-CN.md) | 按因果依赖次序（`Stage 0`–`Stage 6`）完成国内镜像、代理分流、项目目录契约、Coding Agents、手机端 Tailscale/官方中继 Paseo 配对与本地 Ansible IaC 收敛，验收后通过 `scripts/self-eject.sh` 自动卸载出日常目录 |
 
 常见组合：
 
 - 系统拆分：`system-design` → `arch-evolve` → `arch-guard`
 - 大范围重构：`safe-refactor` + `test-evidence`；高风险候选再用 `review-evidence`
 - Agent 行为变更：`agent-dev` + `test-evidence`
-
-### 借助 `ambitious-prompt-rewrite` 升维提示词
-
-受 Felix Rieseberg 的文章[《如何更具雄心：人类与模型的进阶教程》（How to be more ambitious: A tutorial for humans with models）](https://felixrieseberg.com/how-to-be-more-ambitious-a-tutorial-for-humans-with-models/)（2026 年 10 月 13 日）启发，`ambitious-prompt-rewrite` 旨在消除人类请求与前沿模型能力之间的“雄心鸿沟”（Ambition Gap）。人类往往出于习惯，将前沿模型限定在平庸、局部、单次的浅层任务中。该技能在三个正交维度上重构提示词：
-
-- **高度（Altitude）：** 将目标提升至超越当前动作的全局视角，把单次手工修复转化为将人类解放出来的持久自闭环系统；
-- **深度（Depth）：** 调动领域顶尖专家的专业工具（原生 AST、性能探针、统计学模型），并强制引入外部独立裁判，严禁回路内的口头自我评价；
-- **广度（Range）：** 将核心动词映射至正交交叉学科（如做空机构、法务会计师、动效设计师），引入其实质性求证方法学，拒绝浮于表面的角色扮演。
-
-### 借助 `agent-team` 落实模型认知分工
-
-前沿基准评测（如 SlopCodeBench）与多智能体实战表明：无条件将高推理大模型推至顶格（xhigh）会导致严重的自我辩论死循环、废话膨胀与过度防御的样板代码。`agent-team` 依据认知原型对模型进行精准解耦与协同：
-
-- **顶层架构与不变量建模：** 由 `pi/openai-codex/gpt-6.2-astra` 主笔形式化 Schema、状态机枚举与接口契约（`Schema-as-Spec`），默认采用 `high` 推理强度；
-- **架构审查与重构评估：** 由 `pi/antigravity/gemini-4-neon`（思考等级：`high`，Antigravity 系列优先 `pi/antigravity/*`；或官方 CLI 通道 `antigravity/gemini-4-carbon` / `antigravity/gemini-4-neon`，`high`）依托全局上下文审视跨模块依赖、评估重构方案，主动识别并剔除推测性防御分支与偶然复杂度；
-- **开发计划与任务切片拆解：** 由 `pi/antigravity/gemini-4-neon`（思考等级：`high`；或官方 CLI `antigravity/gemini-4-carbon` / `antigravity/gemini-4-neon`，`high`）担任计划规划主笔引擎，主导里程碑路线图、主干黄金路径与单命令 E2E 原子切片，并由 `pi/openai-codex/gpt-6.2-astra` 提供非阻塞式架构参考；
-- **战术总控与领域领队：** 由 Pi 原厂 `pi/deepseek-official/deepseek-flash` 担任一级总控，二级领域领队默认采用兼具成本优势的 `codebuddy/deepseek-v4.1-flash`；
-- **核心代码实现与干活分工：** 由 `pi/openai-codex/gpt-6.2-sol` 担任核心业务开发与 TDD 默认干活主力，仅低难度重复性任务走 `pi/openai-codex/gpt-6.1-terra`；
-- **独立用户体验走查、文案、产品定义与调研：** 由 `pi/antigravity/gemini-4-hydrogen`（`high`；官方 CLI 兜底 `antigravity/gemini-4-hydrogen-high`）承担独立用户体验走查、PRD 需求梳理、用户旅程与文献调研，`pi/antigravity/gemini-4-hydrogen`（`medium`；官方 CLI 兜底 `antigravity/gemini-4-hydrogen-medium`）承担文案宣发；
-- **疑难硬核排障热线：** 遭遇深水区并发死锁或底层协议缺陷时，通过 `/skill:paseo-advisor` 咨询 `pi/openai-codex/gpt-6.2-astra` 获取只读专家第二意见，战术领队始终保留编排主控权且不交接。
+- 复杂多智能体工程交付：`ambitious-prompt-rewrite` → `system-design` → `agent-team` + `test-evidence`
 
 安装后，Agent 可以根据任务和技能描述自动选择；也可以在 Prompt 中明确指定技能。不要在每次任务前预加载整套技能。
 
@@ -74,7 +52,7 @@
 - “使用 `safe-refactor` 把这次平台替换拆成可独立验证的纵向切片。”
 - “使用 `review-evidence` 为这个高风险变更冻结验收范围并准备复审证据。”
 
-> `agent-team` 包含 Paseo 的会话与工作树规则，适合使用 Paseo 编排多 Agent 的环境。
+> 模型认知分工矩阵、Paseo 编排纪律与工作树租约规则统一以 [`agent-team`](agent-team/SKILL.zh-CN.md) 为单一事实源（SSOT）。
 
 ## 配套的用户级 `AGENTS.md`
 
@@ -86,7 +64,7 @@
 
 | 来源 | `AGENTS.md` 使用的技能 | 作用 |
 |---|---|---|
-| 本仓库 | `system-design`、`arch-guard`、`arch-evolve`、`safe-refactor`、`review-evidence`、`test-evidence`、`agent-dev`、`agent-team`、`ambitious-prompt-rewrite`、`iac-control-plane` | 系统架构、演进、自动守护、重构、证据、Agent 协作、模型认知委派与提示词升维 |
+| 本仓库 | `system-design`、`arch-guard`、`arch-evolve`、`safe-refactor`、`review-evidence`、`test-evidence`、`agent-dev`、`agent-team`、`ambitious-prompt-rewrite`、`iac-control-plane` | 系统架构、演进、自动守护、重构、证据、Agent 协作、模型认知委派、提示词升维与 IaC 治理 |
 | [`mattpocock/skills`](https://github.com/mattpocock/skills) | `codebase-design`、`grill-me`、`grill-with-docs`、`prototype`、`to-spec`、`to-tickets`、`wayfinder`、`implement`、`ask-matt`、`research`、`code-review`、`tdd`、`diagnosing-bugs`、`improve-codebase-architecture`、`pr`、`retro`、`to-questionnaire`、`wait-what`、`wizard` | 需求对齐、规划、实现、测试、诊断、代码复审、PR 编写与会话复盘 |
 | [`Leonxlnx/taste-skill`](https://github.com/Leonxlnx/taste-skill) | `design-taste-frontend` | 反 AI 模板化先锋视觉、宏观方差打破、网页与应用界面真实浏览器截屏评审 |
 | [`nextlevelbuilder/ui-ux-pro-max-skill`](https://github.com/nextlevelbuilder/ui-ux-pro-max-skill) | `ui-ux-pro-max` | 本地 BM25 垂直行业调色板、字体搭配与交互设计指南检索底座 |
@@ -115,6 +93,10 @@
 ## 安装
 
 [Codex](https://developers.openai.com/codex/build-skills)、[Pi](https://github.com/earendil-works/pi/blob/main/packages/coding-agent/docs/skills.md) 和 [OpenCode](https://opencode.ai/docs/skills/) 读取 `~/.agents/skills`；[Claude Code](https://code.claude.com/docs/en/agent-sdk/skills) 读取 `~/.claude/skills`。
+
+### 新工作站一次性环境自举（可选）
+
+在裸 Linux 或 Windows 机器上，可直接从本仓库运行 [`dev-env-bootstrap`](dev-env-bootstrap/SKILL.zh-CN.md)，按依赖次序完成国内镜像、科学分流代理、规范化工作区与项目目录契约、Coding Agent CLIs、Paseo 守护进程及手机端 Tailscale/中继配对与本地 Ansible 控制面初始化。当 `bash dev-env-bootstrap/scripts/env_doctor_probe.sh` 验收通过后，执行 `bash dev-env-bootstrap/scripts/self-eject.sh` 自卸载，确保日常会话零额外上下文开销。
 
 ### 本技能组
 
@@ -187,12 +169,13 @@ npx skills@latest add ../hallmark --global --skill hallmark
 | [Pi](https://github.com/earendil-works/pi/blob/main/packages/coding-agent/docs/usage.md#context-files) | `~/.pi/agent/AGENTS.md` |
 | [OpenCode](https://opencode.ai/docs/rules/) | `~/.config/opencode/AGENTS.md` |
 | [Claude Code](https://code.claude.com/docs/en/memory#agentsmd) | `~/.claude/CLAUDE.md` |
+| CodeBuddy Code | `~/.codebuddy/CODEBUDDY.md` |
 
-通过 Ansible 等配置管理工具从本仓库单向发布。Claude Code 使用同一内容，但文件名为 `CLAUDE.md`。
+通过 Ansible 等配置管理工具从本仓库单向发布。Claude Code 与 CodeBuddy Code 使用同一内容，但文件名分别为 `CLAUDE.md` 与 `CODEBUDDY.md`。
 
 ## 安全说明
 
-Agent Skills 会影响 Agent 的判断和操作，安装前请先阅读内容。本仓库的技能仅包含指令和元数据。
+Agent Skills 会影响 Agent 的判断和操作，安装前请先阅读内容。本仓库的日常核心技能仅包含指令和元数据；`dev-env-bootstrap` 则额外包含位于 `dev-env-bootstrap/scripts/` 与 `dev-env-bootstrap/templates/` 下的交互自举脚本、外部探针裁判及脱敏的 Ansible 与项目模板。
 
 另外建议使用 `trash-cli`、[DCG](https://github.com/Dicklesworthstone/destructive_command_guard)、BTRFS 快照和异地备份，共同构成纵深防御体系。
 

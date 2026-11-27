@@ -1,0 +1,11 @@
+# Clean-room local development and verification compose definition.
+# Bind strictly to 127.0.0.1 and use dynamic or ephemeral project names in E2E runs.
+services:
+  postgres:
+    image: pgvector/pgvector:pg18
+    environment:
+      POSTGRES_USER: app
+      POSTGRES_PASSWORD: app
+      POSTGRES_DB: app_dev
+    ports:
+      - "127.0.0.1::5432"

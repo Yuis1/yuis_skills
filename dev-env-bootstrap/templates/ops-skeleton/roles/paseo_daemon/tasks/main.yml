@@ -1,0 +1,58 @@
+---
+- name: Install Paseo CLI (@getpaseo/cli) into user npm prefix (~/.local)
+  ansible.builtin.command:
+    argv:
+      - npm
+      - install
+      - -g
+      - --prefix
+      - "{{ coding_agents_npm_prefix }}"
+      - --ignore-scripts
+      - "@getpaseo/cli"
+  environment:
+    NPM_CONFIG_REGISTRY: "{{ npm_registry_url }}"
+  register: paseo_npm_install
+  changed_when: "'added' in paseo_npm_install.stdout or 'updated' in paseo_npm_install.stdout"
+  failed_when: false
+
+- name: Ensure ~/.paseo runtime directory exists with mode 0700
+  ansible.builtin.file:
+    path: "{{ ansible_facts.user_dir }}/.paseo"
+    state: directory
+    mode: "0700"
+
+- name: Assert Tailscale IPv4 is ready before binding Paseo in tailscale mode
+  ansible.builtin.assert:
+    that:
+      - (paseo_mobile_connect_mode | default('tailscale') != 'tailscale') or ((paseo_tailscale_ipv4 | default('')) | length > 0)
+    fail_msg: >-
+      Tailscale mode is selected, but tailscale0 holds no IPv4 address.
+      Never fall back to 0.0.0.0; authenticate Tailscale first or set paseo_mobile_connect_mode=relay.
+  when: not ansible_check_mode
+
+- name: Ensure ~/.config/systemd/user directory exists on Linux
+  ansible.builtin.file:
+    path: "{{ ansible_facts.user_dir }}/.config/systemd/user"
+    state: directory
+    mode: "0755"
+  when: ansible_facts.system | default('Linux') == 'Linux'
+
+- name: Configure systemd user service for Paseo daemon with ~/.local/bin in PATH
+  ansible.builtin.copy:
+    dest: "{{ ansible_facts.user_dir }}/.config/systemd/user/paseo.service"
+    mode: "0644"
+    content: |
+      [Unit]
+      Description=Paseo Multi-Agent Orchestration Daemon
+      After=network-online.target
+
+      [Service]
+      Type=simple
+      Environment="PATH={{ ansible_facts.user_dir }}/.local/bin:/usr/local/bin:/usr/bin:/bin"
+      ExecStart={{ ansible_facts.user_dir }}/.local/bin/paseo daemon run
+      Restart=on-failure
+      RestartSec=3
+
+      [Install]
+      WantedBy=default.target
+  when: ansible_facts.system | default('Linux') == 'Linux'

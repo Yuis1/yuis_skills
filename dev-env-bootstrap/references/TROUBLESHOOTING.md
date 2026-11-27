@@ -1,0 +1,62 @@
+[English](TROUBLESHOOTING.md) | [简体中文](TROUBLESHOOTING.zh-CN.md)
+
+# Bootstrap Fault-Tree Troubleshooting
+
+Read only the section matching the error code emitted by `scripts/env_doctor_probe.sh` or `scripts/bootstrap-wizard.sh`.
+
+## `ERR_WIN_SHELL_LEGACY` — Windows PowerShell 5.1 or Missing Git Bash
+
+- **Symptom:** scripts fail with encoding corruption, missing `bash`, or `Filename too long` on Windows.
+- **Recovery:**
+  1. Install PowerShell 7 and Git for Windows via `winget`:
+     ```powershell
+     winget install --id Microsoft.PowerShell --source winget
+     winget install --id Git.Git --source winget
+     ```
+  2. Restart the terminal using `pwsh` and apply Git filesystem invariants:
+     ```powershell
+     git config --global core.autocrlf false
+     git config --global core.longpaths true
+     git config --global i18n.commitEncoding utf-8
+     git config --global i18n.logOutputEncoding utf-8
+     ```
+
+## `ERR_PROXY_SPLIT_FAILED` — Overseas AI Endpoints Unreachable or Domestic Mirrors Routed Through Proxy
+
+- **Symptom:** `STAGE_1B_PROXY` fails because overseas endpoints (`api.openai.com`, `github.com`) time out, or domestic mirrors (`npmmirror.com`, `tsinghua.edu.cn`) are routed through an overseas proxy node.
+- **Recovery:**
+  - **Linux (`ShellCrash` / `v2rayA`):** verify TUN or TProxy split-routing mode is set to bypass mainland China IPs/domains (`CN Direct / Rule Mode`), and confirm local HTTP/SOCKS ports (`7890` / `20171`) are listening on `127.0.0.1`.
+  - **Windows + WSL2 (`v2rayN`):** enable **"Allow LAN connections"** in v2rayN when using WSL2 NAT mode, or enable WSL2 `networkingMode=mirrored` in `%USERPROFILE%\.wslconfig` so WSL2 shares `127.0.0.1:<proxy_port>` directly with the Windows host.
+
+## `ERR_PASEO_PROVIDER_MISSING` — Installed Coding Agent Shows `unavailable` in Paseo
+
+- **Symptom:** an Agent CLI works in an interactive terminal (`codex --version` or `opencode --version`), but Paseo lists the provider as `unavailable`.
+- **Root Cause:** Paseo daemon started before `~/.local/bin` or the user's npm/pnpm bin directory was present in the service environment `PATH`, or duplicate stale binaries exist on `PATH`.
+- **Recovery:**
+  1. Check all visible binaries with `which -a codex claude pi agy opencode codebuddy`.
+  2. Remove duplicate shims outside `~/.local/bin` using `trash-put`.
+  3. Reload and restart the Paseo daemon (`systemctl --user restart paseo` or `sudo systemctl restart paseo`), then verify with `paseo ls` or `env_doctor_probe --stage 5`.
+
+## `ERR_PASEO_UNSAFE_BIND` — Paseo Listening on `0.0.0.0` or `::`
+
+- **Symptom:** `STAGE_5_PASEO` fails with `ERR_PASEO_UNSAFE_BIND`.
+- **Root Cause:** `~/.paseo/config.json` has `daemon.listen` set to `0.0.0.0` or an unauthenticated LAN address.
+- **Recovery:**
+  - Under **Path A (Tailscale)**: query the exact `tailscale0` IPv4 via `tailscale ip -4`, set string `daemon.listen` strictly to `"<TAILSCALE_IPV4>:6768"`, and set a bcrypt hash in `daemon.auth.password` via `paseo daemon set-password`.
+  - Under **Path B (Official Relay)**: set string `daemon.listen` strictly to `"127.0.0.1:6768"`, enable `daemon.relay.enabled = true`, set a bcrypt hash in `daemon.auth.password` via `paseo daemon set-password`, and run `paseo pair --relay`.
+
+## `ERR_TAILSCALE_RELAY_ONLY` — Mobile Phone Stuck on High-Latency DERP Relay
+
+- **Symptom:** `tailscale ping <mobile-peer>` never upgrades from `via DERP(...)` to a direct UDP peer address.
+- **Recovery:**
+  1. Pin a static UDP port (`tailscale_client_port`, e.g., `41641/udp`) in `/etc/default/tailscaled` and allow that UDP port on the host firewall and router port-forwarding table.
+  2. Disable router Symmetric NAT or SIP ALG if configurable.
+  3. If the mobile carrier enforces strict UDP blocking, keep Tailscale DERP or switch the mobile Paseo App to **Path B (Paseo Official Relay)** with password authentication enabled.
+
+## `ERR_BROWSE_EXTENSION_DISCONNECTED` — OpenCode `browse` Relay Not Connected to Browser
+
+- **Symptom:** `browse status` reports the extension is offline or port `19988` is unreachable.
+- **Recovery:**
+  1. Verify `~/.local/bin/browse --version` is `0.1.0` or newer.
+  2. In a desktop graphical terminal, run `~/.local/bin/browse install` (or `browse pair`) and confirm the **OpenCode Browse** extension is enabled in Chrome or Edge.
+  3. Run `browse status` to confirm the extension WebSocket handshake succeeded.

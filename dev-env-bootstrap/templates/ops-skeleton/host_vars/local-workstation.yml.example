@@ -1,0 +1,6 @@
+---
+# Copy to host_vars/<inventory_hostname>.yml for host-specific overrides
+paseo_mobile_connect_mode: "tailscale"
+paseo_listen_port: 6768
+tailscale_client_port: 41641
+workstation_proxy_http_url: "http://127.0.0.1:7890"

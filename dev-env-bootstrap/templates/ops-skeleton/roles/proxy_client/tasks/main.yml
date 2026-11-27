@@ -1,0 +1,18 @@
+---
+- name: Install split-tunnel proxy helper functions into ~/.bashrc
+  ansible.builtin.blockinfile:
+    path: "{{ ansible_facts.user_dir }}/.bashrc"
+    create: true
+    marker: "# {mark} OPS SPLIT TUNNEL PROXY HELPERS"
+    block: |
+      export NO_PROXY="{{ workstation_proxy_no_proxy }}"
+      export no_proxy="{{ workstation_proxy_no_proxy }}"
+      proxy_on() {
+        export HTTP_PROXY="{{ workstation_proxy_http_url }}"
+        export HTTPS_PROXY="{{ workstation_proxy_http_url }}"
+        export http_proxy="{{ workstation_proxy_http_url }}"
+        export https_proxy="{{ workstation_proxy_http_url }}"
+      }
+      proxy_off() {
+        unset HTTP_PROXY HTTPS_PROXY http_proxy https_proxy ALL_PROXY all_proxy
+      }

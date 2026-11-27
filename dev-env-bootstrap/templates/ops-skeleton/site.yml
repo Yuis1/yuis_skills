@@ -1,0 +1,37 @@
+---
+# Master convergence playbook executing strictly in causal bootstrap dependency order:
+# Stage 0 (common_safety) -> Stage 1A (mirrors) -> Stage 1B (proxy_client) ->
+# Stage 2 (workspace_contract) -> Stage 3 (coding_agents) ->
+# Stage 4 (tailscale_client) -> Stage 5 (paseo_daemon)
+- name: Converge multi-agent development workstation in bootstrap dependency order
+  hosts: all
+  gather_facts: true
+
+  roles:
+    - role: common_safety
+      when: ops_enable_common_safety | default(true) | bool
+      tags: [stage0, safety, common]
+
+    - role: mirrors
+      when: ops_enable_mirrors | default(true) | bool
+      tags: [stage1a, mirrors]
+
+    - role: proxy_client
+      when: ops_enable_proxy_client | default(true) | bool
+      tags: [stage1b, proxy]
+
+    - role: workspace_contract
+      when: ops_enable_workspace_contract | default(true) | bool
+      tags: [stage2, workspace]
+
+    - role: coding_agents
+      when: ops_enable_coding_agents | default(true) | bool
+      tags: [stage3, coding_agents, agents]
+
+    - role: tailscale_client
+      when: ops_enable_tailscale_client | default(true) | bool
+      tags: [stage4, tailscale, network]
+
+    - role: paseo_daemon
+      when: ops_enable_paseo_daemon | default(true) | bool
+      tags: [stage5, paseo, agents]

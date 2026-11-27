@@ -1,0 +1,6 @@
+---
+- name: Configure split-tunnel workstation proxy helpers (Stage 1B)
+  hosts: all
+  gather_facts: true
+  roles:
+    - role: proxy_client

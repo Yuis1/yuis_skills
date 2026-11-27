@@ -1,0 +1,6 @@
+---
+- name: Configure domestic package mirrors (Stage 1A)
+  hosts: all
+  gather_facts: true
+  roles:
+    - role: mirrors

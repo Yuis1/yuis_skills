@@ -1,0 +1,14 @@
+---
+- name: Resolve active tailscale0 IPv4 address when Tailscale mode is selected
+  ansible.builtin.command:
+    argv:
+      - tailscale
+      - ip
+      - -4
+  register: tailscale_ipv4_probe
+  changed_when: false
+  failed_when: false
+
+- name: Record resolved Tailscale IPv4 fact for Paseo listener binding
+  ansible.builtin.set_fact:
+    paseo_tailscale_ipv4: "{{ (tailscale_ipv4_probe.stdout_lines | default(['']) | first) | trim }}"

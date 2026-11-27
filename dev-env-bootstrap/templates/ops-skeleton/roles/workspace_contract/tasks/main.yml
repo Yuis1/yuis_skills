@@ -1,0 +1,11 @@
+---
+- name: Ensure canonical workspace topology directories exist
+  ansible.builtin.file:
+    path: "{{ item.path }}"
+    state: directory
+    mode: "{{ item.mode }}"
+  loop:
+    - { path: "{{ ops_workspace_root }}", mode: "0755" }
+    - { path: "{{ ops_workspace_root }}/.worktrees", mode: "0755" }
+    - { path: "{{ ops_workspace_root }}/ops/.local-secrets", mode: "0700" }
+    - { path: "{{ ops_workspace_root }}/skills", mode: "0755" }

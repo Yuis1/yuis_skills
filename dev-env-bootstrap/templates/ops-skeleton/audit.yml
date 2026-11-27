@@ -1,0 +1,27 @@
+---
+- name: Read-only audit of multi-agent workstation state
+  hosts: all
+  gather_facts: true
+  tasks:
+    - name: Check user CLI binaries in ~/.local/bin
+      ansible.builtin.stat:
+        path: "{{ ansible_facts.user_dir }}/.local/bin/{{ item }}"
+      loop:
+        - paseo
+        - codex
+        - claude
+        - pi
+        - browse
+        - codebuddy
+      register: audit_agent_bins
+
+    - name: Check Paseo config file permissions
+      ansible.builtin.stat:
+        path: "{{ ansible_facts.user_dir }}/.paseo/config.json"
+      register: audit_paseo_cfg
+
+    - name: Assert Paseo config is mode 0600 when present
+      ansible.builtin.assert:
+        that:
+          - not audit_paseo_cfg.stat.exists or audit_paseo_cfg.stat.mode == '0600'
+        fail_msg: "~/.paseo/config.json must have mode 0600"

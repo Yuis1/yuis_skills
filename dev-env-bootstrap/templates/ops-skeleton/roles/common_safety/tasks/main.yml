@@ -1,0 +1,48 @@
+---
+- name: Ensure ~/.local/bin directory exists
+  ansible.builtin.file:
+    path: "{{ ansible_facts.user_dir }}/.local/bin"
+    state: directory
+    mode: "0755"
+
+- name: Verify base workstation command-line tools are installed
+  ansible.builtin.command:
+    argv:
+      - which
+      - "{{ item }}"
+  loop:
+    - curl
+    - git
+    - python3
+    - jq
+    - unzip
+  changed_when: false
+
+- name: Check recovery-first deletion tool (trash-put) availability on Linux
+  ansible.builtin.command:
+    argv:
+      - which
+      - trash-put
+  register: trash_put_check
+  changed_when: false
+  failed_when: false
+
+- name: Warn if trash-cli (trash-put) or dcg is missing
+  ansible.builtin.debug:
+    msg: "Install trash-cli (sudo apt-get install -y trash-cli) and dcg (~/.local/bin/dcg) to enforce Stage 0 safety guardrails."
+  when: trash_put_check.rc != 0
+
+- name: Configure Git cross-platform safety invariants
+  ansible.builtin.command:
+    argv:
+      - git
+      - config
+      - --global
+      - "{{ item.key }}"
+      - "{{ item.value }}"
+  loop:
+    - { key: "core.autocrlf", value: "false" }
+    - { key: "core.longpaths", value: "true" }
+    - { key: "i18n.commitEncoding", value: "utf-8" }
+    - { key: "i18n.logOutputEncoding", value: "utf-8" }
+  changed_when: false

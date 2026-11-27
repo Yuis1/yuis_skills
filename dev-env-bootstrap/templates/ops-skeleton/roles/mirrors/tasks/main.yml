@@ -1,0 +1,41 @@
+---
+- name: Ensure pip config directory exists
+  ansible.builtin.file:
+    path: "{{ ansible_facts.user_dir }}/.config/pip"
+    state: directory
+    mode: "0700"
+
+- name: Configure domestic PyPI mirror for pip and uv
+  ansible.builtin.blockinfile:
+    path: "{{ ansible_facts.user_dir }}/.config/pip/pip.conf"
+    create: true
+    mode: "0600"
+    marker: "# {mark} OPS MIRRORS PIP"
+    block: |
+      [global]
+      index-url = {{ pip_index_url }}
+      timeout = 60
+
+- name: Configure user-scoped npm prefix (~/.local) and domestic npm mirror
+  ansible.builtin.blockinfile:
+    path: "{{ ansible_facts.user_dir }}/.npmrc"
+    create: true
+    mode: "0600"
+    marker: "# {mark} OPS MIRRORS NPM"
+    block: |
+      prefix={{ coding_agents_npm_prefix }}
+      registry={{ npm_registry_url }}
+      fetch-retries=3
+      fetch-retry-maxtimeout=60000
+
+- name: Configure Go and Flutter domestic mirror environment exports
+  ansible.builtin.blockinfile:
+    path: "{{ ansible_facts.user_dir }}/.bashrc"
+    create: true
+    marker: "# {mark} OPS MIRRORS ENV"
+    block: |
+      export PATH="$HOME/.local/bin:$PATH"
+      export GOPROXY="{{ goproxy_url }}"
+      export PUB_HOSTED_URL="{{ flutter_pub_hosted_url }}"
+      export FLUTTER_STORAGE_BASE_URL="{{ flutter_storage_base_url }}"
+      export UV_DEFAULT_INDEX="{{ pip_index_url }}"

@@ -6,66 +6,44 @@
 
 > **Goal:** Make coding agents effective in large, complex engineering projects through a continuous cycle of requirements alignment → architectural decisions → agent-team implementation → adversarial review and refinement → quality checks → human feedback → lessons incorporated into rules.
 
-This project distills the practical failure modes I have encountered while using AI to develop complex systems over an extended period:
+This project distills the practical failure modes encountered while using AI to develop complex systems over an extended period:
 
-- **Code decay and uncontrolled complexity:** giant files, rising cyclomatic complexity, accumulated regexes and patches, speculative abstractions, excessive defensive code, and orphaned legacy code
-- **Architectural antipatterns:** overloaded entry points, unclear ownership of business facts, uncontrolled dependency direction, shallow modules, complex interfaces, and all-at-once refactoring across architectural layers
-- **False completion and test cheating:** tests made to fail merely to satisfy a test-first ritual, softening assertions or injecting skips to fake passing tests, and bug fixes that sacrifice user experience
-- **Context rot and coordination overhead:** sprawling multi-hour sessions, unmanaged accumulation of dozens of branches and worktrees, interface drift across parallel teams, and orchestrators reduced to bloated communication bottlenecks
-- **Governance bureaucracy and meta-work sprawl:** agents getting trapped in nested administrative ceremonies—generating hundreds of ritualistic tracking files, sample dumps, closeout manifests, and review loops, burning hundreds of millions of tokens on self-review bureaucracy while consecutive commits fail to touch core product code paths
-- **Phantom compatibility on unreleased software:** treating pre-release green-field code as immutable legacy production databases—generating dozens of sequential migrations, schema compatibility layers (v1/v2/v6), and rollback barriers for apps with zero production users
-- **Verification theatre and over-defensive corner-case obsession:** obsessing over 0.01% catastrophe scenarios (power loss mid-write, extreme clock skew, cascading replays) and writing tests for test mocks themselves while delaying the primary happy path
-- **Test harness quagmire and trial-and-error spirals:** sub-agents reinventing fragile test runners, fighting port collisions, TIME_WAIT false alarms, and leaked zombie child processes, or accidentally deleting shared test databases during cleanup
-- **Slice-only false completion and async verification races:** declaring features complete when decoupled backend unit tests and frontend component mocks pass individually, while the unmocked end-to-end user flow remains broken; asserting persistence against transient in-flight UI states before network requests settle, or using read-only GET probes to falsely certify write-verb readiness before heavy multi-tier runs
-- **Unsystematic feedback:** failure to align before implementation, missing architecture enforcement and code-quality gates, weak design judgment, and failure to persist bug evidence
-- **Prompt and documentation defects:** exposing internal reasoning, lacking narrative structure, and using terminology without a shared understanding
+- **Code decay and phantom compatibility:** giant files, rising cyclomatic complexity, accumulated regexes and patches, speculative abstractions, excessive defensive code, orphaned legacy paths, and building multi-version migration shims (`v1`/`v2`/`v6`) for unreleased green-field software with zero production users
+- **Architectural antipatterns:** overloaded entry points, unclear ownership of business facts, uncontrolled dependency direction, shallow modules, interface drift across parallel teams, and all-at-once refactoring across architectural layers
+- **False completion, verification theatre, and harness quagmires:** softening assertions or injecting skips to fake passing tests, locking volatile copy or bad UX into brittle assertions, obsessing over 0.01% catastrophe scenarios or self-testing mocks while the unmocked end-to-end happy path remains broken, racing transient in-flight UI states, and fighting port collisions or zombie processes in ad-hoc test runners
+- **Context rot, coordination overhead, and governance sprawl:** sprawling multi-hour sessions, unmanaged accumulation of branches and worktrees, orchestrators reduced to communication bottlenecks, and agents burning millions of tokens on nested review ceremonies, closeout manifests, and tracking files without advancing core product code
+- **Unsystematic feedback:** failing to align before implementation, missing automated architecture and code-quality gates, weak design judgment, and failing to persist bug evidence
+- **Prompt and documentation defects:** constraining frontier models to shallow single-turn tasks, exposing internal reasoning, lacking narrative structure, and using terminology without a shared domain model
 
-The project systematizes those lessons as a user-level `AGENTS.md` and a collection of Skills that Agents can discover automatically, load on demand, execute independently, and compose.
+The project systematizes those lessons into two layers:
 
-`AGENTS.md` carries stable cross-project principles, safety constraints, and global workflow preferences. Concrete procedures live in focused Skills for architecture design, architecture evolution, automated enforcement, safe refactoring, test evidence, complex-task review, Agent-product governance, multi-Agent collaboration, and related scenarios.
+1. **User-level [`AGENTS.md`](./AGENTS.md):** stable cross-project principles, safety boundaries, and global workflow defaults that stay in persistent context.
+2. **Modular Skills:** concrete, on-demand workflows for system architecture, automated enforcement, evolution, refactoring, test and review evidence, agent product governance, multi-agent orchestration, prompt elevation, IaC control planes, and one-time workstation bootstrapping.
 
-## Use Cases
+## Skill Catalog and Use Cases
 
 | Scenario | Skill | What it addresses |
 |---|---|---|
-| Design or review system structure | `system-design` | Establish business Owners, boundaries, and components; verify dependency direction, architectural invariants, green-field schema collapse, and contract-first schema locks |
-| Automate architecture rules | `arch-guard` | Design architecture tests, CI Gates, baseline ratchets, and exception handling |
-| Evolve services, data, or protocols | `arch-evolve` | Analyze architectural quanta and runtime coupling; plan Expand-Contract migrations and irreversible points |
-| Execute cross-module refactoring | `safe-refactor` | Replace old paths through working vertical slices, retiring intermediate slice branches and worktrees to avoid big-bang accumulation |
-| Accept complex or high-risk work | `review-evidence` | Tier review evidence by risk; freeze candidate versions and produce unified machine manifests without manual copying |
-| Determine whether verification truly proves a claim | `test-evidence` | Distinguish behavioral, static, and non-code evidence; enforce preflight probes, happy-path primacy, clean-room ephemeral sandboxes, real-user visual/continuity verification, and invariant test baselines |
-| Develop or improve Agent products | `agent-dev` | Govern Prompts, models, Schemas, tools, orchestration, and evaluations through deterministic tooling and behavioral benchmarks |
-| Organize parallel multi-Agent work and model delegation | `agent-team` | Coordinate two-tier domain leads, bounded task contracts, cognitive model assignments, canonical 4-state taskboards, stub-decoupled delivery, and worktree isolation |
-| Reframe and rewrite constrained prompts | `ambitious-prompt-rewrite` | Elevate routine tasks across altitude, depth, and range into professional, durable directives |
-| Establish, mutate, or govern IaC control planes | `iac-control-plane` | Scaffold infrastructure repositories, isolate multi-cloud roots, enforce playbook SSOT and execution boundaries, manage secrets, and govern human-machine co-reading documentation |
+| Design or review system structure | [`system-design`](system-design/SKILL.md) | Establish business Owners, boundaries, and components; verify dependency direction, architectural invariants, green-field schema collapse, and contract-first schema locks |
+| Automate architecture rules | [`arch-guard`](arch-guard/SKILL.md) | Design architecture tests, CI Gates, baseline ratchets, and exception handling |
+| Evolve services, data, or protocols | [`arch-evolve`](arch-evolve/SKILL.md) | Analyze architectural quanta and runtime coupling; plan Expand-Contract migrations and irreversible points |
+| Execute cross-module refactoring | [`safe-refactor`](safe-refactor/SKILL.md) | Replace old paths through working vertical slices, retiring intermediate slice branches and worktrees to avoid big-bang accumulation |
+| Accept complex or high-risk work | [`review-evidence`](review-evidence/SKILL.md) | Tier review evidence by risk; freeze candidate versions and produce unified machine manifests without manual copying |
+| Determine whether verification truly proves a claim | [`test-evidence`](test-evidence/SKILL.md) | Distinguish behavioral, static, and non-code evidence; enforce preflight probes, happy-path primacy, clean-room ephemeral sandboxes, real-user visual/continuity verification, and invariant test baselines |
+| Develop or improve Agent products | [`agent-dev`](agent-dev/SKILL.md) | Govern Prompts, models, Schemas, tools, orchestration, and evaluations through deterministic tooling and behavioral benchmarks |
+| Organize parallel multi-Agent work and model delegation | [`agent-team`](agent-team/SKILL.md) | Coordinate two-tier domain leads, bounded task contracts, cognitive model assignments, canonical 4-state taskboards, stub-decoupled delivery, and worktree isolation |
+| Reframe and rewrite constrained prompts | [`ambitious-prompt-rewrite`](ambitious-prompt-rewrite/SKILL.md) | Elevate routine tasks across altitude, depth, and range into professional, durable directives |
+| Establish, mutate, or govern IaC control planes | [`iac-control-plane`](iac-control-plane/SKILL.md) | Scaffold infrastructure repositories, isolate multi-cloud roots, enforce playbook SSOT and execution boundaries, manage secrets, and govern human-machine co-reading documentation |
+| Initialize a multi-Agent workstation (`bootstrap-only`) | [`dev-env-bootstrap`](dev-env-bootstrap/SKILL.md) | Run a dependency-ordered bootstrap wizard (`Stage 0`–`Stage 6`) for mirrors, split-tunnel proxies, project directory contracts, Coding Agents, Tailscale/relay mobile Paseo pairing, and local Ansible IaC, then self-eject via `scripts/self-eject.sh` |
 
 Common combinations:
 
 - System decomposition: `system-design` → `arch-evolve` → `arch-guard`
 - Large-scale refactoring: `safe-refactor` + `test-evidence`; add `review-evidence` for a high-risk candidate
 - Agent behavior changes: `agent-dev` + `test-evidence`
+- Complex multi-agent delivery: `ambitious-prompt-rewrite` → `system-design` → `agent-team` + `test-evidence`
 
-### Prompt Elevation with `ambitious-prompt-rewrite`
-
-Inspired by Felix Rieseberg's essay [*How to be more ambitious: A tutorial for humans with models*](https://felixrieseberg.com/how-to-be-more-ambitious-a-tutorial-for-humans-with-models/) (13 October 2026), `ambitious-prompt-rewrite` bridges the persistent "ambition gap" between human prompts and frontier model capabilities. Humans routinely constrain models to mundane, local, single-turn tasks. This skill elevates drafts across three orthogonal axes:
-
-- **Altitude:** elevates the goal beyond the immediate task, turning one-off manual fixes into durable, self-sustaining loops that take humans out of routine execution;
-- **Depth:** demands instruments of top domain experts (raw ASTs, native profilers, statistical models) and enforces an independent, external judge rather than in-loop narrative self-evaluation;
-- **Range:** maps underlying verbs to orthogonal professional disciplines (forensic accountants, short sellers, motion designers) to inject rigor without cosmetic role-playing.
-
-### Cognitive Specialization with `agent-team`
-
-Frontier benchmarks (SlopCodeBench) and multi-agent operations reveal that applying heavy reasoning models unconditionally produces severe verbosity expansion, self-debate spirals, and over-defensive code bloat ("xhigh considered harmful"). This skill pairs models by cognitive archetype rather than raw compute cost:
-
-- **Top-Level Invariant Modeling:** `pi/openai-codex/gpt-6.2-astra` drafts formal schemas, state machines, and interfaces (`Schema-as-Spec`), with `high` reasoning by default;
-- **Architecture Review & Refactoring Evaluation:** `pi/antigravity/gemini-4-neon` (thinking: `high`, preferring `pi/antigravity/*`; or official Antigravity CLI `antigravity/gemini-4-carbon` / `antigravity/gemini-4-neon` at `high`) audits global dependencies, evaluates refactoring scope, and prunes speculative defenses and accidental complexity;
-- **Development Planning & Slicing:** `pi/antigravity/gemini-4-neon` (thinking: `high`; or official CLI `antigravity/gemini-4-carbon` / `antigravity/gemini-4-neon` at `high`) serves as the primary planning engine driving milestone roadmaps, atomic happy-path slices, and single-command E2E verification, while `pi/openai-codex/gpt-6.2-astra` provides non-blocking invariant reference;
-- **Tactical Orchestration:** native `pi/deepseek-official/deepseek-flash` serves as Tier 1 Root, while cost-effective `codebuddy/deepseek-v4.1-flash` manages Tier 2 Domain Leads;
-- **Code Implementation:** `pi/openai-codex/gpt-6.2-sol` serves as the primary working model for non-trivial implementation and TDD, while `pi/openai-codex/gpt-6.1-terra` handles low-difficulty repetitive tasks;
-- **Independent UX Walkthrough, Copywriting, Product Specs & Research:** `pi/antigravity/gemini-4-hydrogen` (`high`; official CLI fallback `antigravity/gemini-4-hydrogen-high`) runs independent user-perspective UX walkthroughs, product documentation, user journeys, and literature synthesis; `pi/antigravity/gemini-4-hydrogen` (`medium`; official CLI fallback `antigravity/gemini-4-hydrogen-medium`) handles marketing copy;
-- **Hardcore Troubleshooting:** `pi/openai-codex/gpt-6.2-astra` provides read-only second opinions via `/skill:paseo-advisor` for deep concurrency deadlocks and protocol bugs, while the tactical lead retains complete orchestration ownership without handoff.
-
-After installation, an Agent can select Skills from the task and their descriptions, or you can name a Skill explicitly in your Prompt. Do not preload the entire collection before every task.
+After installation, an Agent selects Skills from the task and their descriptions, or you can name a Skill explicitly in your Prompt. Do not preload the entire collection before every task.
 
 Examples:
 
@@ -74,7 +52,7 @@ Examples:
 - “Use `safe-refactor` to divide this platform replacement into independently verifiable vertical slices.”
 - “Use `review-evidence` to freeze acceptance scope and prepare review evidence for this high-risk change.”
 
-> `agent-team` includes Paseo session and worktree rules for environments that use Paseo to orchestrate multiple Agents.
+> Detailed cognitive model assignments, Paseo orchestration rules, and worktree leases live in [`agent-team`](agent-team/SKILL.md) as the single source of truth.
 
 ## Companion User-Level `AGENTS.md`
 
@@ -86,7 +64,7 @@ Only cross-project principles and hard constraints stay in persistent context; c
 
 | Source | Skills used by `AGENTS.md` | Purpose |
 |---|---|---|
-| This repository | `system-design`, `arch-guard`, `arch-evolve`, `safe-refactor`, `review-evidence`, `test-evidence`, `agent-dev`, `agent-team`, `ambitious-prompt-rewrite`, `iac-control-plane` | System architecture, evolution, automated enforcement, refactoring, evidence, Agent collaboration, cognitive model delegation, and prompt elevation |
+| This repository | `system-design`, `arch-guard`, `arch-evolve`, `safe-refactor`, `review-evidence`, `test-evidence`, `agent-dev`, `agent-team`, `ambitious-prompt-rewrite`, `iac-control-plane` | System architecture, evolution, automated enforcement, refactoring, evidence, Agent collaboration, cognitive model delegation, prompt elevation, and IaC governance |
 | [`mattpocock/skills`](https://github.com/mattpocock/skills) | `codebase-design`, `grill-me`, `grill-with-docs`, `prototype`, `to-spec`, `to-tickets`, `wayfinder`, `implement`, `ask-matt`, `research`, `code-review`, `tdd`, `diagnosing-bugs`, `improve-codebase-architecture`, `pr`, `retro`, `to-questionnaire`, `wait-what`, `wizard` | Requirements alignment, planning, implementation, testing, diagnosis, code review, PR authoring, and session retrospectives |
 | [`Leonxlnx/taste-skill`](https://github.com/Leonxlnx/taste-skill) | `design-taste-frontend` | Anti-slop art direction, macro layout variance, and real-browser inspection for web pages and app screens |
 | [`nextlevelbuilder/ui-ux-pro-max-skill`](https://github.com/nextlevelbuilder/ui-ux-pro-max-skill) | `ui-ux-pro-max` | Offline BM25 vertical domain palettes, typography systems, and interaction guidelines |
@@ -115,6 +93,10 @@ Neither language is a translation branch or a secondary source. If a proposed ed
 ## Installation
 
 [Codex](https://developers.openai.com/codex/build-skills), [Pi](https://github.com/earendil-works/pi/blob/main/packages/coding-agent/docs/skills.md), and [OpenCode](https://opencode.ai/docs/skills/) read `~/.agents/skills`; [Claude Code](https://code.claude.com/docs/en/agent-sdk/skills) reads `~/.claude/skills`.
+
+### New Workstation Bootstrap (Optional, One-Time)
+
+On a bare Linux or Windows machine, run [`dev-env-bootstrap`](dev-env-bootstrap/SKILL.md) directly from this repository to configure domestic mirrors, split-tunnel proxies, canonical workspace and project directory contracts, Coding Agent CLIs, Paseo daemon with mobile Tailscale/relay pairing, and a local Ansible control plane. Once `bash dev-env-bootstrap/scripts/env_doctor_probe.sh` passes, run `bash dev-env-bootstrap/scripts/self-eject.sh` so the bootstrap skill leaves zero daily context overhead.
 
 ### This Skill Collection
 
@@ -187,12 +169,13 @@ The original `gpt-taste` skill is excluded from the managed install set because 
 | [Pi](https://github.com/earendil-works/pi/blob/main/packages/coding-agent/docs/usage.md#context-files) | `~/.pi/agent/AGENTS.md` |
 | [OpenCode](https://opencode.ai/docs/rules/) | `~/.config/opencode/AGENTS.md` |
 | [Claude Code](https://code.claude.com/docs/en/memory#agentsmd) | `~/.claude/CLAUDE.md` |
+| CodeBuddy Code | `~/.codebuddy/CODEBUDDY.md` |
 
-Publish one way from this repository through Ansible or another configuration-management system. Claude Code uses the same content under the filename `CLAUDE.md`.
+Publish one way from this repository through Ansible or another configuration-management system. Claude Code and CodeBuddy Code use the same content under the filenames `CLAUDE.md` and `CODEBUDDY.md`.
 
 ## Security
 
-Agent Skills influence an Agent's judgment and actions; read them before installation. The Skills in this repository contain instructions and metadata only.
+Agent Skills influence an Agent's judgment and actions; read them before installation. The daily core Skills in this repository contain instructions and metadata only, while `dev-env-bootstrap` also includes interactive bootstrap scripts, outside judge probes, and sanitized Ansible/project templates under `dev-env-bootstrap/scripts/` and `dev-env-bootstrap/templates/`.
 
 We also recommend combining `trash-cli`, [DCG](https://github.com/Dicklesworthstone/destructive_command_guard), BTRFS snapshots, and off-site backups as a defense-in-depth safety foundation.
 

@@ -1,0 +1,31 @@
+---
+- name: Ensure user agent config directories exist
+  ansible.builtin.file:
+    path: "{{ ansible_facts.user_dir }}/{{ item }}"
+    state: directory
+    mode: "0700"
+  loop:
+    - ".codex"
+    - ".claude"
+    - ".pi/agent"
+    - ".config/opencode"
+    - ".gemini"
+    - ".codebuddy"
+    - ".agents/skills"
+    - ".claude/skills"
+
+- name: Install selected npm Coding Agent CLIs into user prefix (~/.local)
+  ansible.builtin.command:
+    argv:
+      - npm
+      - install
+      - -g
+      - --prefix
+      - "{{ coding_agents_npm_prefix }}"
+      - "{{ item }}"
+  environment:
+    NPM_CONFIG_REGISTRY: "{{ npm_registry_url }}"
+  loop: "{{ coding_agents_npm_packages }}"
+  register: coding_agent_npm_install
+  changed_when: "'added' in coding_agent_npm_install.stdout or 'updated' in coding_agent_npm_install.stdout"
+  failed_when: false

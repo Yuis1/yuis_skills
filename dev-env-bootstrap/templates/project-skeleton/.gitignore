@@ -1,0 +1,15 @@
+.local-secrets/*
+!.local-secrets/*.example
+.env
+.env.*
+!.env.example
+node_modules/
+dist/
+build/
+.turbo/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+__pycache__/
+test-results/
+*.log

@@ -1,0 +1,8 @@
+# Local secrets and machine-private overrides
+.local-secrets/*
+!.local-secrets/README.md
+!.local-secrets/*.example
+.vault_pass.txt
+ansible.local.cfg
+*.retry
+.tmp/

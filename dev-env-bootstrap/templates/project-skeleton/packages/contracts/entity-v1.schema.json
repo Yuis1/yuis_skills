@@ -1,0 +1,13 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.local/contracts/entity-v1.schema.json",
+  "title": "CanonicalEntityV1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id", "status", "updatedAt"],
+  "properties": {
+    "id": { "type": "string", "minLength": 1 },
+    "status": { "type": "string", "enum": ["draft", "active", "archived"] },
+    "updatedAt": { "type": "string", "format": "date-time" }
+  }
+}
