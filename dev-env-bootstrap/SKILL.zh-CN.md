@@ -26,7 +26,7 @@
    - 按需运行 `scripts/init-project-skeleton.sh` 生成符合多 Agent 协同工程契约的新项目骨架（`0_product/`、`1_dev/`、`2_operation/`、`DIRECTORY_CONVENTIONS.md`、`packages/contracts/`、`apps/`、`services/`、`deploy/`、`dev/tests/`、`AGENTS.md`、`BACKLOG.md`）。详见 [references/WORKSPACE_CONTRACT.zh-CN.md](references/WORKSPACE_CONTRACT.zh-CN.md)。
 4. **Stage 3 — 核心语言运行时、Coding Agent CLIs 与统一指令资产挂载：**
    - 依托 Stage 1A 镜像安装用户级 Node.js（`~/.local` npm 前缀或 `nvm`）与 Python `uv`。
-   - 将所选 Coding Agent CLIs 统一安装至 `~/.local/bin`：**Codex CLI**（`@openai/codex`）、**Claude Code**（`@anthropic-ai/claude-code`）、**Pi Coding Agent**（`@earendil-works/pi-coding-agent` + `pi-antigravity`）、**Antigravity CLI**（`agy`）、**OpenCode**（`opencode` + `@opencode/browse` 0.1.0+ 原生 Rust 真实浏览器桥接扩展）以及 **CodeBuddy Code**（`@tencent-ai/codebuddy-code`）。
+   - 将所选 Coding Agent CLIs 统一安装至 `~/.local/bin`：**Codex CLI**（`@openai/codex`）、**Claude Code**（`@anthropic-ai/claude-code`）、**Pi Coding Agent**（`@earendil-works/pi-coding-agent`）、**Antigravity CLI**（`agy`）、**OpenCode**（`opencode` + `@opencode/browse` 0.1.0+ 原生 Rust 真实浏览器桥接扩展）以及 **CodeBuddy Code**（`@tencent-ai/codebuddy-code`）。
    - 引导完成带外鉴权（OAuth 登录或将 API Key 录入 `.local-secrets/agents.env`）。
    - 将 `<WORKSPACE_ROOT>/skills` 中的权威全局指令与技能集单向软链接至 `~/.codex/AGENTS.md`、`~/.claude/CLAUDE.md`、`~/.pi/agent/AGENTS.md`、`~/.config/opencode/AGENTS.md`、`~/.gemini/AGENTS.md`、`~/.codebuddy/CODEBUDDY.md`、`~/.agents/skills` 与 `~/.claude/skills`。
 5. **Stage 4 — 虚拟局域网穿透（`Tailscale`）或官方中继模式分流：**

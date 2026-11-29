@@ -169,5 +169,5 @@ To eliminate evaluator bias, two independent senior evaluators reviewed the cand
    - Kimi K3.1 Pro's 15-minute investigation loop confirmed that unconstrained reasoning in planning tasks leads to analysis paralysis rather than superior delivery plans.
 3. **Recommended Production Allocation:**
    - **Tactical Sprint Slicing & Codebase Audit:** Native `pi/deepseek-official/deepseek-flash` is the undisputed benchmark leader for autonomous planning, deadweight amputation, and E2E task contract construction.
-   - **Top-Level System Architecture & State Machine Design:** `pi/antigravity/gemini-3.8-flash` provides unmatched depth, formal verification structure, and holistic milestone modeling.
+   - **Top-Level System Architecture & State Machine Design:** Gemini performed well on formal verification and milestone modeling in this run. For current routing, see [agent-team](../../agent-team/SKILL.md).
    - **General Domain Modeling:** `codebuddy/deepseek-v4.1-flash` and `codebuddy/mimo-v2.6-pro` provide viable secondary alternatives when operating within IDE proxy environments.

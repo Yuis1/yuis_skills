@@ -94,6 +94,8 @@
 
 [Codex](https://developers.openai.com/codex/build-skills)、[Pi](https://github.com/earendil-works/pi/blob/main/packages/coding-agent/docs/skills.md) 和 [OpenCode](https://opencode.ai/docs/skills/) 读取 `~/.agents/skills`；[Claude Code](https://code.claude.com/docs/en/agent-sdk/skills) 读取 `~/.claude/skills`。
 
+Paseo 调用 Antigravity 时仅使用内置提供方，通过 `agy acp` 启动默认 Agent，不传 `--agent`。弃用 Pi 中转是为了减少一层扩展依赖，并避免自定义 Agent 可能带来的额外配额消耗。
+
 ### 新工作站一次性环境自举（可选）
 
 在裸 Linux 或 Windows 机器上，可直接从本仓库运行 [`dev-env-bootstrap`](dev-env-bootstrap/SKILL.zh-CN.md)，按依赖次序完成国内镜像、科学分流代理、规范化工作区与项目目录契约、Coding Agent CLIs、Paseo 守护进程及手机端 Tailscale/中继配对与本地 Ansible 控制面初始化。当 `bash dev-env-bootstrap/scripts/env_doctor_probe.sh` 验收通过后，执行 `bash dev-env-bootstrap/scripts/self-eject.sh` 自卸载，确保日常会话零额外上下文开销。

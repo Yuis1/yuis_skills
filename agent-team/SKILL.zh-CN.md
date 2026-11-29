@@ -23,7 +23,7 @@ description: 组织与协调多智能体并行工作、二级领域领队、有�
 
 1. **一级总控（Root Orchestrator）：** 负责锁定跨领域公有 Schema、划分 2~4 个架构领域、任命高吞吐战术领域领队（优先采用 `pi/deepseek-official/deepseek-flash`），并仲裁里程碑集成。总控绝不亲自编写叶子代码，亦不直接穿透审阅叶子原始日志。
 2. **二级总控（Domain Lead）：** 敏捷、克制的战术总控模型，独占负责单一架构领域（默认采用兼具成本优势的 `codebuddy/deepseek-v4.1-flash`；必要时退回 Pi 原厂通道）。领队将领域目标切片为原子任务，管理下辖 3~6 个直接叶子 Worker，分配隔离的临时环境，并执行领域级质量门禁。领队严禁单方面篡改共享公有契约。一级总控与二级领队恪守叶子环境完全自治（Decentralized Leaf Autonomy）：仅把关完成定义（Definition of Done）与最终黑盒验收，局部临时配置、动态端口分配与内部测试运行器完全下放叶子 Worker 自治，总控严禁插手微观测试脚本实现。
-3. **开发计划规划与任务切片拆解：** 开发计划由 `pi/antigravity/gemini-4-neon`（思考等级：`high`；备选/兜底 `antigravity/gemini-4-carbon` 或 `antigravity/gemini-4-neon`，`high`）主导，梳理端到端黄金路径路线图并拆解为 3~6 个以单一事务边界为核心的原子任务契约，锚定单命令端到端真实验收。`pi/openai-codex/gpt-6.2-astra` 通过 `/skill:paseo-advisor` 提供不变量边界的参考建议，不作为强制阻断门禁。
+3. **开发计划规划与任务切片拆解：** 开发计划由 `antigravity/gemini-4-neon`（思考等级：`high`；备选 `antigravity/gemini-4-carbon`）主导，梳理端到端黄金路径路线图并拆解为 3~6 个以单一事务边界为核心的原子任务契约，锚定单命令端到端真实验收。`pi/openai-codex/gpt-6.2-astra` 通过 `/skill:paseo-advisor` 提供不变量边界的参考建议，不作为强制阻断门禁。
 4. **专家顾问热线（Hardcore Technical Advisor Hotline）：** 当 Worker 或领队遭遇深水区并发死锁、协议底层硬伤或不可复现算法阻碍时，领队通过 `/skill:paseo-advisor` 咨询专家顾问（`pi/openai-codex/gpt-6.2-astra`，按需采用 `high` 或 `xhigh` 思考等级）获取只读第二意见破局。该咨询过程不涉及主控权交接，战术领队始终独占编排主控权，严禁将重型模型长期挂在主控席位或交出控制权。
 5. **推理等级弹性配置（Reasoning Effort Allocation）：** 总控、领队与常规规划者默认采用 `high` 思考等级，保障交付吞吐并避免推测性辩论死循环；极高推理等级（`xhigh` 或 `max`）仅在底层深度死锁、复杂并发竞态或形式化加密校验等硬核难题攻坚时针对性启用。
 6. **叶子执行者（Leaf Worker）：** 在专属工作树中执行单一有界任务契约。核心业务开发默认采用 `pi/openai-codex/gpt-6.2-sol`，仅低难度重复性机械任务走 `pi/openai-codex/gpt-6.1-terra`。叶子节点硬性禁止再次派发子智能体（截断递归派发）。
@@ -63,7 +63,7 @@ description: 组织与协调多智能体并行工作、二级领域领队、有�
 
 ## 认知模型委派矩阵
 
-仅在用户未显式指定委派 Agent 的模型或推理强度时使用这些默认设置。尊重用户的明确选择。不更改父级 Agent 的模型、推理强度或手动模型选择器。本矩阵不构成委派授权；首先遵循上方的委派与团队规则。不强行套用角色名称。除非明确要求，否则关闭快速模式。所有 Antigravity 系列模型优先走 Pi 的 `pi/antigravity/*` 通道（显式指定思考等级）；仅当所需型号仅在官方通道暴露（如 `antigravity/gemini-4-carbon`）或 `pi/antigravity` 通道不可用时，才回退 Paseo 的官方 `antigravity/*` CLI 通道。
+仅在用户未显式指定委派 Agent 的模型或推理强度时使用这些默认设置。尊重用户的明确选择。不更改父级 Agent 的模型、推理强度或手动模型选择器。本矩阵不构成委派授权；首先遵循上方的委派与团队规则。不强行套用角色名称。除非明确要求，否则关闭快速模式。在 Paseo 中，Antigravity 模型仅使用内置 `antigravity` 提供方（`agy acp`，不传 `--agent`）；不可用时不要改走 Pi。
 
 ### 领域模型特化分工
 
@@ -71,10 +71,10 @@ description: 组织与协调多智能体并行工作、二级领域领队、有�
    - 使用 `pi/openai-codex/gpt-6.2-astra`（默认 `high`；仅在硬核死锁时保留 `xhigh` 极高推理）。
    - 产出形式化类型、状态机与接口契约（`Schema-as-Spec`），拒绝推测性自然语言。
 2. **架构审查、重构评估与去冗余瘦身：**
-   - 使用 `pi/antigravity/gemini-4-neon`（思考等级：`high`；或官方 Antigravity CLI 通道的 `antigravity/gemini-4-carbon` / `antigravity/gemini-4-neon`，`high`）。
+   - 使用 `antigravity/gemini-4-neon`（思考等级：`high`；备选 `antigravity/gemini-4-carbon`）。
    - 依托全局上下文审视跨模块依赖、评估重构范围与切片边界，并在代码生成前主动修剪过度防御的分支、多余校验层与偶发复杂度。
 3. **开发计划规划与范围拆解：**
-   - **计划规划主笔引擎：** 使用 `pi/antigravity/gemini-4-neon`（思考等级：`high`；备选/兜底 `antigravity/gemini-4-carbon` 或 `antigravity/gemini-4-neon`，`high`）。由其主导宏观里程碑路线图与端到端黄金路径，果断剔除历史负债，锚定单命令 E2E 验收，并将当前里程碑细化为 3~6 个原子任务契约。
+   - **计划规划主笔引擎：** 使用 `antigravity/gemini-4-neon`（思考等级：`high`；备选 `antigravity/gemini-4-carbon`）。由其主导宏观里程碑路线图与端到端黄金路径，果断剔除历史负债，锚定单命令 E2E 验收，并将当前里程碑细化为 3~6 个原子任务契约。
    - **架构不变量顾问参考：** 咨询 `pi/openai-codex/gpt-6.2-astra`（通过 `/skill:paseo-advisor`）作为领域不变量边界与状态转换的补充参考。Astra 严格作为顾问，不作为强制阻断门禁。
 4. **战术编排分层架构：**
    - **一级总控（Tier 1）：** 使用 `pi/deepseek-official/deepseek-flash`（依托原生 1M 上下文保障高前缀缓存命中率、跨域契约锁定与里程碑集成）。
@@ -82,8 +82,8 @@ description: 组织与协调多智能体并行工作、二级领域领队、有�
 5. **深水区硬核排障与死锁突破：**
    - 咨询 `pi/openai-codex/gpt-6.2-astra`（思考等级：`high`，通过 `/skill:paseo-advisor`）作为只读第二意见顾问，攻坚深水区并发竞态、协议底层硬伤或不可复现死锁。战术领队全程保持编排主控权，不让渡控制权或移交任务。
 6. **独立用户体验走查、文案撰写、产品文档与宏观调研：**
-   - **独立用户体验走查：** 在独立新会话中使用 `pi/antigravity/gemini-4-hydrogen`（思考等级：`high`；官方 CLI 兜底 `antigravity/gemini-4-hydrogen` `high` / `antigravity/gemini-4-hydrogen-high`），站在最终用户视角审视冷访体验、文案自然度、连续交互流与实际渲染视口，消除作者视角盲区。
-   - **文案撰写、产品文档与宏观调研：** 文案使用 `pi/antigravity/gemini-4-hydrogen`（`medium`），PRD 与文献调研使用 `pi/antigravity/gemini-4-hydrogen`（`high`；官方 CLI 兜底 `antigravity/gemini-4-hydrogen` / `antigravity/gemini-4-hydrogen-medium` / `antigravity/gemini-4-hydrogen-high`）。表达自然、无代码防御偏见，在大文本集合上保持极高综合吞吐。
+   - **独立用户体验走查：** 在独立新会话中使用 `antigravity/gemini-4-hydrogen`（思考等级：`high`），站在最终用户视角审视冷访体验、文案自然度、连续交互流与实际渲染视口，消除作者视角盲区。
+   - **文案撰写、产品文档与宏观调研：** 文案使用 `antigravity/gemini-4-hydrogen`（`medium`），PRD 与文献调研使用 `antigravity/gemini-4-hydrogen`（`high`）。表达自然、无代码防御偏见，在大文本集合上保持极高综合吞吐。
 7. **代码编写与核心实现模型：**
    - **核心主力模型：** 默认采用 `pi/openai-codex/gpt-6.2-sol`（思考等级：`high`）。承接实质性业务特性开发、纵向切片 TDD、复杂重构与状态机实现。
    - **低难度机械任务：** 路由至 `pi/openai-codex/gpt-6.1-terra`（思考等级：`low` 或 `medium`）。用于样板代码生成、机械编辑、提交信息规范与元数据更新。
@@ -95,16 +95,16 @@ description: 组织与协调多智能体并行工作、二级领域领队、有�
 | 委派工作 | 默认模型 | 推理等级 | 说明 |
 | --- | --- | --- | --- |
 | 顶层架构设计 | `pi/openai-codex/gpt-6.2-astra` | `high` | 建模核心契约、状态机枚举与不变量。默认 `high`；`xhigh` 仅用于深水区死锁。 |
-| 架构审查与重构评估 | `pi/antigravity/gemini-4-neon` | `high` | 优先 `pi/antigravity`；备选/兜底 `antigravity/gemini-4-carbon` 或 `antigravity/gemini-4-neon`（`high`）。审查 Astra 草案、评估重构范围并修剪偶发复杂度。 |
-| 开发计划规划（计划规划主笔引擎） | `pi/antigravity/gemini-4-neon` | `high` | 优先 `pi/antigravity`；备选/兜底 `antigravity/gemini-4-carbon` 或 `antigravity/gemini-4-neon`（`high`）。主导里程碑规划、原子黄金路径切片与单命令 E2E。 |
+| 架构审查与重构评估 | `antigravity/gemini-4-neon` | `high` | 备选 `antigravity/gemini-4-carbon`。审查 Astra 草案、评估重构范围并修剪偶发复杂度。 |
+| 开发计划规划（计划规划主笔引擎） | `antigravity/gemini-4-neon` | `high` | 备选 `antigravity/gemini-4-carbon`。主导里程碑规划、原子黄金路径切片与单命令 E2E。 |
 | 规划顾问参考 | `pi/openai-codex/gpt-6.2-astra` | `high` | 通过 `/skill:paseo-advisor` 提供不变量边界的非阻塞性建议参考。 |
 | 一级总控编排 (Tier 1) | `pi/deepseek-official/deepseek-flash` | `high` | 原生 Pi 1M 上下文，负责契约锁定与里程碑集成。 |
 | 二级领域领队 (Tier 2) | `codebuddy/deepseek-v4.1-flash` | `high` | 负责高性价比领域敏捷切片与任务看板跟踪。Pi 原厂通道兜底。 |
-| 战术切片契约拆解 | `pi/antigravity/gemini-4-neon` | `high` | 将当前里程碑拆解为 3~6 个原子任务契约并绑定单命令 E2E（备选 `antigravity/gemini-4-carbon` 或 Tier 1 内联 `pi/deepseek-official/deepseek-flash` 兜底）。 |
+| 战术切片契约拆解 | `antigravity/gemini-4-neon` | `high` | 将当前里程碑拆解为 3~6 个原子任务契约并绑定单命令 E2E（备选 `antigravity/gemini-4-carbon` 或 Tier 1 内联 `pi/deepseek-official/deepseek-flash` 兜底）。 |
 | 深水区技术排障 | `pi/openai-codex/gpt-6.2-astra` | `high` | 通过 `/skill:paseo-advisor` 提供深水区并发与死锁的只读第二意见，不移交主控权。 |
-| 独立用户体验走查 | `pi/antigravity/gemini-4-hydrogen` | `high` | 优先 `pi/antigravity`；官方 CLI 兜底 `antigravity/gemini-4-hydrogen`（`high`）/ `antigravity/gemini-4-hydrogen-high`。独立会话从用户视角走查冷访、连续交互与文案自然度。 |
-| 文案撰写与宣发 | `pi/antigravity/gemini-4-hydrogen` | `medium` | 优先 `pi/antigravity`；官方 CLI 兜底 `antigravity/gemini-4-hydrogen`（`medium`）/ `antigravity/gemini-4-hydrogen-medium`。自然人类语气，零代码防御样板。 |
-| 产品文档与 PRD | `pi/antigravity/gemini-4-hydrogen` | `high` | 优先 `pi/antigravity`；官方 CLI 兜底 `antigravity/gemini-4-hydrogen`（`high`）/ `antigravity/gemini-4-hydrogen-high`。综合用户旅程、特性规格说明与清晰验收边界。 |
-| 调研与文献综述 | `pi/antigravity/gemini-4-hydrogen` | `high` | 优先 `pi/antigravity`；官方 CLI 兜底 `antigravity/gemini-4-hydrogen`（`high`）/ `antigravity/gemini-4-hydrogen-high`。针对长篇文档与网络证据进行宏观概览。 |
+| 独立用户体验走查 | `antigravity/gemini-4-hydrogen` | `high` | 独立会话从用户视角走查冷访、连续交互与文案自然度。 |
+| 文案撰写与宣发 | `antigravity/gemini-4-hydrogen` | `medium` | 自然人类语气，零代码防御样板。 |
+| 产品文档与 PRD | `antigravity/gemini-4-hydrogen` | `high` | 综合用户旅程、特性规格说明与清晰验收边界。 |
+| 调研与文献综述 | `antigravity/gemini-4-hydrogen` | `high` | 针对长篇文档与网络证据进行宏观概览。 |
 | 核心业务代码实现 | `pi/openai-codex/gpt-6.2-sol` | `high` | 纵向切片 TDD 与实质性特性的核心开发主力模型。 |
 | 重复任务与元数据 | `pi/openai-codex/gpt-6.1-terra` | `low` | 专用于低难度重复性任务、脚手架样板与元数据更新。 |

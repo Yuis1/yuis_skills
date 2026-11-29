@@ -94,6 +94,8 @@ Neither language is a translation branch or a secondary source. If a proposed ed
 
 [Codex](https://developers.openai.com/codex/build-skills), [Pi](https://github.com/earendil-works/pi/blob/main/packages/coding-agent/docs/skills.md), and [OpenCode](https://opencode.ai/docs/skills/) read `~/.agents/skills`; [Claude Code](https://code.claude.com/docs/en/agent-sdk/skills) reads `~/.claude/skills`.
 
+For Antigravity, Paseo uses only its built-in provider to run the default agent via `agy acp`, without `--agent`. Retiring the Pi route removes an extension dependency and avoids potential extra quota usage associated with custom agents.
+
 ### New Workstation Bootstrap (Optional, One-Time)
 
 On a bare Linux or Windows machine, run [`dev-env-bootstrap`](dev-env-bootstrap/SKILL.md) directly from this repository to configure domestic mirrors, split-tunnel proxies, canonical workspace and project directory contracts, Coding Agent CLIs, Paseo daemon with mobile Tailscale/relay pairing, and a local Ansible control plane. Once `bash dev-env-bootstrap/scripts/env_doctor_probe.sh` passes, run `bash dev-env-bootstrap/scripts/self-eject.sh` so the bootstrap skill leaves zero daily context overhead.
