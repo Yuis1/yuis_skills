@@ -62,13 +62,46 @@ $results += @{
   facts = @{ installed_agents = $agents }
 }
 
-# Stage 4: Mobile Connectivity Mode (Tailscale vs Official Relay)
+# Read converged control plane choice from host_vars or bootstrap.env, else auto-detect
+$controlPlane = ""
+$orcaBindMode = "loopback"
+$paseoMode = "tailscale"
+$hvPath = Join-Path $WorkspaceRoot "ops\host_vars\local-workstation.yml"
+if (Test-Path $hvPath) {
+  foreach ($line in Get-Content $hvPath -ErrorAction SilentlyContinue) {
+    if ($line -match '^\s*ops_control_plane_choice:\s*"?([A-Za-z]+)"?') { $controlPlane = $Matches[1].ToLowerInvariant() }
+    elseif ($line -match '^\s*orca_bind_mode:\s*"?([A-Za-z]+)"?') { $orcaBindMode = $Matches[1].ToLowerInvariant() }
+    elseif ($line -match '^\s*paseo_mobile_connect_mode:\s*"?([A-Za-z]+)"?') { $paseoMode = $Matches[1].ToLowerInvariant() }
+  }
+}
+$bootEnvPath = Join-Path $WorkspaceRoot "ops\.local-secrets\bootstrap.env"
+if ([string]::IsNullOrWhiteSpace($controlPlane) -and (Test-Path $bootEnvPath)) {
+  foreach ($line in Get-Content $bootEnvPath -ErrorAction SilentlyContinue) {
+    if ($line -match "^CONTROL_PLANE_CHOICE=['`"]?([A-Za-z]+)['`"]?") { $controlPlane = $Matches[1].ToLowerInvariant() }
+    elseif ($line -match "^ORCA_BIND_MODE=['`"]?([A-Za-z]+)['`"]?") { $orcaBindMode = $Matches[1].ToLowerInvariant() }
+    elseif ($line -match "^MOBILE_CONNECT_MODE=['`"]?([A-Za-z]+)['`"]?") { $paseoMode = $Matches[1].ToLowerInvariant() }
+  }
+}
+
+$orcaCmd = [bool](Get-Command orca-ide -ErrorAction SilentlyContinue) -or [bool](Get-Command orca -ErrorAction SilentlyContinue)
+$orcaExePath = Join-Path $env:LOCALAPPDATA "Programs\Orca\Orca.exe"
+$orcaInstalled = $orcaCmd -or (Test-Path $orcaExePath)
+$paseoCmd = [bool](Get-Command paseo -ErrorAction SilentlyContinue)
+$paseoCfgPath = Join-Path $HOME ".paseo\config.json"
+$paseoInstalled = $paseoCmd -or (Test-Path $paseoCfgPath)
+
+if ($controlPlane -notin @("orca", "paseo", "both", "none")) {
+  if ($orcaInstalled -and $paseoInstalled) { $controlPlane = "both" }
+  elseif ($paseoInstalled -and -not $orcaInstalled) { $controlPlane = "paseo" }
+  else { $controlPlane = "orca" }
+}
+
+# Stage 4: Overlay Network & Remote Access Mode (Tailscale vs Loopback / Relay)
 $tsCmd = [bool](Get-Command tailscale -ErrorAction SilentlyContinue)
 $tsIp = if ($tsCmd) { (& tailscale ip -4 2>$null | Select-Object -First 1) } else { "" }
 if ($tsIp) { $tsIp = $tsIp.Trim() }
-$paseoCfgPath = Join-Path $HOME ".paseo\config.json"
 $relayEnabled = $false
-$unsafeBind = $true
+$unsafePaseoBind = $true
 $hasBcryptPassword = $false
 if (Test-Path $paseoCfgPath) {
   try {
@@ -78,29 +111,85 @@ if (Test-Path $paseoCfgPath) {
     $hasBcryptPassword = $rawPw -match '^\$2[aby]\$\d{2}\$[./A-Za-z0-9]{53}$'
     $rawListen = $cfgObj.daemon.listen
     if ($null -eq $rawListen -or ($rawListen -is [string] -and $rawListen -match '^(127\.0\.0\.1|localhost|100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.\d{1,3}\.\d{1,3}):\d+$')) {
-      $unsafeBind = $false
+      $unsafePaseoBind = $false
     }
   } catch {
-    $unsafeBind = $true
+    $unsafePaseoBind = $true
   }
 }
-$s4Pass = (-not [string]::IsNullOrWhiteSpace($tsIp)) -or $relayEnabled
+$orcaNeedsTs = ($controlPlane -in @("orca", "both")) -and ($orcaBindMode -eq "tailscale")
+$paseoNeedsTs = ($controlPlane -in @("paseo", "both")) -and ($paseoMode -eq "tailscale") -and (-not $relayEnabled)
+$s4Pass = (-not [string]::IsNullOrWhiteSpace($tsIp)) -or ($controlPlane -eq "none") -or ((-not $orcaNeedsTs) -and (-not $paseoNeedsTs)) -or (($controlPlane -eq "paseo") -and $relayEnabled)
 $results += @{
   stage = "STAGE_4_NETWORK"
   status = if ($s4Pass) { "pass" } else { "warn" }
   error_code = if ($s4Pass) { $null } else { "ERR_TAILSCALE_RELAY_ONLY" }
-  facts = @{ tailscale_installed = $tsCmd; tailscale_ipv4 = $tsIp; official_relay_enabled = $relayEnabled }
+  facts = @{ control_plane_choice = $controlPlane; tailscale_installed = $tsCmd; tailscale_ipv4 = $tsIp; orca_bind_mode = $orcaBindMode; official_relay_enabled = $relayEnabled }
 }
 
-# Stage 5: Paseo config safety & bcrypt password
-$cfgPresent = Test-Path $paseoCfgPath
-$paseoCmd = [bool](Get-Command paseo -ErrorAction SilentlyContinue)
-$s5Pass = $paseoCmd -and $cfgPresent -and (-not $unsafeBind) -and $hasBcryptPassword
-$results += @{
-  stage = "STAGE_5_PASEO"
-  status = if ($s5Pass) { "pass" } else { "fail" }
-  error_code = if ($s5Pass) { $null } else { "ERR_PASEO_UNSAFE_BIND" }
-  facts = @{ paseo_cli_installed = $paseoCmd; config_present = $cfgPresent; zero_wildcard_bind = (-not $unsafeBind); bcrypt_password_configured = $hasBcryptPassword }
+# Stage 5: Optional Control Plane (Orca Recommended, Paseo Optional)
+if ($controlPlane -eq "none") {
+  $results += @{
+    stage = "STAGE_5_CONTROL_PLANE"
+    status = "pass"
+    error_code = $null
+    facts = @{ control_plane_choice = "none"; skipped_by_user = $true }
+  }
+} else {
+  $s5Facts = @{ control_plane_choice = $controlPlane }
+  $s5Pass = $true
+  $s5Err = $null
+
+  if ($controlPlane -in @("orca", "both")) {
+    $telemVal = [Environment]::GetEnvironmentVariable("ORCA_TELEMETRY_DISABLED", "User")
+    if (-not $telemVal) { $telemVal = $env:ORCA_TELEMETRY_DISABLED }
+    $dntVal = [Environment]::GetEnvironmentVariable("DO_NOT_TRACK", "User")
+    if (-not $dntVal) { $dntVal = $env:DO_NOT_TRACK }
+    $privacyOk = ($telemVal -eq "1") -and ($dntVal -eq "1")
+
+    $orcaUnsafeListen = $false
+    if (Get-Command Get-NetTCPConnection -ErrorAction SilentlyContinue) {
+      $conns = Get-NetTCPConnection -LocalPort 6867 -State Listen -ErrorAction SilentlyContinue
+      foreach ($c in $conns) {
+        if ($c.LocalAddress -in @("0.0.0.0", "::", "*")) { $orcaUnsafeListen = $true }
+      }
+    }
+
+    $orcaOk = $orcaInstalled -and $privacyOk -and (-not $orcaUnsafeListen)
+    $s5Facts["orca"] = @{
+      orca_installed = $orcaInstalled
+      privacy_env_configured = $privacyOk
+      zero_wildcard_bind = (-not $orcaUnsafeListen)
+    }
+    if (-not $orcaOk) {
+      $s5Pass = $false
+      $s5Err = if ($orcaUnsafeListen -or ($orcaInstalled -and -not $privacyOk)) { "ERR_ORCA_UNSAFE_BIND" } else { "ERR_ORCA_NOT_INSTALLED" }
+    }
+  }
+
+  if ($controlPlane -in @("paseo", "both")) {
+    $cfgPresent = Test-Path $paseoCfgPath
+    $paseoOk = $paseoCmd -and $cfgPresent -and (-not $unsafePaseoBind) -and $hasBcryptPassword
+    $s5Facts["paseo"] = @{
+      paseo_cli_installed = $paseoCmd
+      config_present = $cfgPresent
+      zero_wildcard_bind = (-not $unsafePaseoBind)
+      bcrypt_password_configured = $hasBcryptPassword
+    }
+    if (-not $paseoOk) {
+      $s5Pass = $false
+      if ($s5Err -ne "ERR_ORCA_UNSAFE_BIND") {
+        $s5Err = if ($unsafePaseoBind -or -not $hasBcryptPassword) { "ERR_PASEO_UNSAFE_BIND" } else { "ERR_PASEO_PROVIDER_MISSING" }
+      }
+    }
+  }
+
+  $results += @{
+    stage = "STAGE_5_CONTROL_PLANE"
+    status = if ($s5Pass) { "pass" } else { "fail" }
+    error_code = $s5Err
+    facts = $s5Facts
+  }
 }
 
 # Stage 6: Ansible IaC Control Plane

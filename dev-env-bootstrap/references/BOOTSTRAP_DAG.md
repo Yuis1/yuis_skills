@@ -12,8 +12,8 @@ flowchart TD
     S1A --> S3["Stage 3: Core Runtimes & Coding Agent CLIs (Node, uv, Codex, Claude, Pi, Agy, OpenCode+Browse, CodeBuddy)"]
     S1B --> S3
     S2 --> S3
-    S3 --> S4["Stage 4: Mobile Connectivity Mode (Path A: Tailscale tailscale0 IP / Path B: Official Relay)"]
-    S3 --> S5["Stage 5: Paseo Daemon Service, Password Auth & Mobile Pairing"]
+    S3 --> S4["Stage 4: Overlay Network & Access Mode (Tailscale 100.x.y.z / Loopback / Paseo Relay)"]
+    S3 --> S5["Stage 5: Optional Control Plane (Orca [Recommended] / Paseo / Both / None)"]
     S4 --> S5
     S5 --> S6["Stage 6: Ansible IaC Convergence, End-to-End Doctor Judge & Self-Ejection"]
 ```
@@ -27,13 +27,13 @@ flowchart TD
    - On a fresh machine in mainland China, neither the proxy client nor language runtimes (`Node.js`, `uv`, `Ansible`, `Docker`) are installed yet. Configuring domestic package mirrors first allows `apt`, `winget`, `npm`, `pip`/`uv`, and `Docker` to pull base packages at full domestic bandwidth immediately—even before the proxy is running.
    - Once **Stage 1B (Split-Tunnel Proxy)** is active, domestic mirrors continue routing directly (`DIRECT`) while overseas AI endpoints (`api.openai.com`, `api.anthropic.com`, `generativelanguage.googleapis.com`, `github.com`) route through the proxy tunnel.
 3. **Stage 2 (Workspace & `.local-secrets/`) before Stage 3–5 (Credentials & IaC):**
-   - Coding Agents, proxy subscriptions, Tailscale keys, and Paseo daemon auth all require persistent secrets and shared `AGENTS.md` instructions. Creating `<WORKSPACE_ROOT>/ops/.local-secrets/` (`0700`) and cloning `<WORKSPACE_ROOT>/skills` first provides a single authoritative vault and instruction source instead of scattering credentials in temporary files.
-4. **Stage 3 (Coding Agent CLIs on `PATH`) before Stage 5 (Paseo Daemon Startup):**
-   - When `paseo` daemon starts, it inspects its startup `PATH` (`~/.local/bin`, `/usr/local/bin`) to discover available agent providers (`codex`, `claude`, `pi`, `antigravity`, `opencode`, `codebuddy-code`).
-   - If Paseo is started before Coding Agent CLIs are installed, or if a user installs an agent into an unexported package-manager directory without restarting Paseo, the provider remains `unavailable` inside Paseo.
-5. **Stage 4 (`tailscale0` IPv4 Ready) before Stage 5 (Paseo Listener Binding):**
-   - To enforce the zero-LAN-exposure security boundary, Paseo binds only to `127.0.0.1` and (when Path A is selected) the host's exact `tailscale0` IPv4 address (`100.x.y.z`).
-   - If Paseo attempts to bind to a Tailscale IP before `tailscaled` is authenticated and `tailscale0` is up, the daemon either fails `EADDRNOTAVAIL` or tempts users to fall back to `0.0.0.0` (which is strictly forbidden).
+   - Coding Agents, proxy subscriptions, Tailscale keys, and optional Paseo auth all require persistent secrets and shared `AGENTS.md` instructions. Creating `<WORKSPACE_ROOT>/ops/.local-secrets/` (`0700`) and cloning `<WORKSPACE_ROOT>/skills` first provides a single authoritative vault and instruction source instead of scattering credentials in temporary files.
+4. **Stage 3 (Coding Agent CLIs on `PATH`) before Stage 5 (Orca / Paseo Control Plane Startup):**
+   - When Orca or the `paseo` daemon starts, it inspects `PATH` (`~/.local/bin`, `/usr/local/bin`) to resolve installed Coding Agent CLIs (`codex`, `claude`, `pi`, `antigravity`, `opencode`, `codebuddy-code`).
+   - Installing agent binaries into `~/.local/bin` before configuring Stage 5 prevents missing-provider errors (`unavailable` in Paseo or empty agent runners in Orca).
+5. **Stage 4 (Overlay Network & Process/Data Isolation) before Stage 5 (Orca / Paseo Listener Binding):**
+   - Both Orca and Paseo bind strictly to `127.0.0.1` or the host's validated `tailscale0` IPv4 (`100.x.y.z`); never start a remote listener before `tailscale0` is up, or services either fail `EADDRNOTAVAIL` or risk an unsafe `0.0.0.0` bind. Enforce `--refuse-public --no-pairing` on Orca and `bcrypt` password auth on Paseo.
+   - On Linux, Orca avoids colliding with `/usr/bin/orca` (GNOME screen reader) by keeping Desktop as `orca-ide` and headless server under `~/.local/bin/orca-server-cli`, isolates `ORCA_USER_DATA_PATH=~/.local/share/orca-server` from Desktop `~/.config/orca` (`KillMode=process`, preventing `orcad.lock` races and desktop-close kills), and enforces `ORCA_TELEMETRY_DISABLED=1` and `DO_NOT_TRACK=1`.
 
 ## Stage Checkpoint Contract
 
@@ -46,6 +46,6 @@ Every stage records its completion receipt in `<WORKSPACE_ROOT>/ops/.local-secre
 | `STAGE_1B_PROXY` | `STAGE_1A_MIRRORS` | `env_doctor_probe --stage 1b` | Overseas AI/GitHub TLS handshake succeeds via proxy; domestic mirror stays direct |
 | `STAGE_2_WORKSPACE` | `STAGE_1B_PROXY` | `env_doctor_probe --stage 2` | `<WORKSPACE_ROOT>`, `.worktrees`, `ops/`, and `.local-secrets/` (`0700`) exist |
 | `STAGE_3_AGENTS` | `STAGE_1A_MIRRORS`, `STAGE_1B_PROXY`, `STAGE_2_WORKSPACE` | `env_doctor_probe --stage 3` | Selected Agent CLIs resolve in `~/.local/bin`; shared `AGENTS.md` & skills linked |
-| `STAGE_4_NETWORK` | `STAGE_3_AGENTS` | `env_doctor_probe --stage 4` | Path A: `tailscale status` online with `100.x.y.z`; Path B: `RELAY_MODE=official` |
-| `STAGE_5_PASEO` | `STAGE_3_AGENTS`, `STAGE_4_NETWORK` | `env_doctor_probe --stage 5` | `paseo` daemon active; zero `0.0.0.0` listen; password auth enforced; providers listed |
-| `STAGE_6_IAC` | `STAGE_5_PASEO` | `env_doctor_probe --stage 6` | `ansible-playbook --syntax-check` passes; full doctor report green; skill self-ejected |
+| `STAGE_4_NETWORK` | `STAGE_3_AGENTS` | `env_doctor_probe --stage 4` | Tailscale online with `100.x.y.z`, local-only `loopback`, `RELAY_MODE=official`, or `none` |
+| `STAGE_5_CONTROL_PLANE` | `STAGE_3_AGENTS`, `STAGE_4_NETWORK` | `env_doctor_probe --stage 5` | Selected control plane healthy: Orca (telemetry off, `--refuse-public`, isolated `ORCA_USER_DATA_PATH`, zero `0.0.0.0` on `6867`), optional Paseo (`0600` config, `bcrypt` auth, zero `0.0.0.0` on `6768`), `both`, or `none` |
+| `STAGE_6_IAC` | `STAGE_5_CONTROL_PLANE` | `env_doctor_probe --stage 6` | `ansible-playbook --syntax-check` passes; full doctor report green; skill self-ejected |

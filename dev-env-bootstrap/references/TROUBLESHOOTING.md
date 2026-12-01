@@ -25,22 +25,51 @@ Read only the section matching the error code emitted by `scripts/env_doctor_pro
 
 - **Symptom:** `STAGE_1B_PROXY` fails because overseas endpoints (`api.openai.com`, `github.com`) time out, or domestic mirrors (`npmmirror.com`, `tsinghua.edu.cn`) are routed through an overseas proxy node.
 - **Recovery:**
-  - **Linux (`ShellCrash` / `v2rayA`):** verify TUN or TProxy split-routing mode is set to bypass mainland China IPs/domains (`CN Direct / Rule Mode`), and confirm local HTTP/SOCKS ports (`7890` / `20171`) are listening on `127.0.0.1`.
+  - **Linux (`ShellCrash` / `v2rayA`):** verify TUN or TProxy split-routing mode is set to bypass mainland China IPs/domains (`CN Direct / Rule Mode`), and confirm local HTTP/SOCKS ports (`7890` / `20171`) are listening on `127.0.0.1`. Add internal private Git domains (such as `git.internal.example`) to `NO_PROXY`.
   - **Windows + WSL2 (`v2rayN`):** enable **"Allow LAN connections"** in v2rayN when using WSL2 NAT mode, or enable WSL2 `networkingMode=mirrored` in `%USERPROFILE%\.wslconfig` so WSL2 shares `127.0.0.1:<proxy_port>` directly with the Windows host.
 
-## `ERR_PASEO_PROVIDER_MISSING` — Installed Coding Agent Shows `unavailable` in Paseo
+## `ERR_ORCA_UNSAFE_BIND` — Orca Exposed on `0.0.0.0`/`::` or Missing Privacy / Hardening Flags
 
-- **Symptom:** an Agent CLI works in an interactive terminal (`codex --version` or `opencode --version`), but Paseo lists the provider as `unavailable`.
-- **Root Cause:** Paseo daemon started before `~/.local/bin` or the user's npm/pnpm bin directory was present in the service environment `PATH`, or duplicate stale binaries exist on `PATH`.
+- **Symptom:** `STAGE_5_CONTROL_PLANE` fails with `ERR_ORCA_UNSAFE_BIND`.
+- **Root Cause:** `orca-server` is listening on `0.0.0.0` or `::` on port `6867`, `orca-server.service` lacks `--refuse-public` or `ORCA_USER_DATA_PATH=`, or `ORCA_TELEMETRY_DISABLED=1` / `DO_NOT_TRACK=1` is not configured.
+- **Recovery:**
+  1. Ensure `~/.config/environment.d/90-orca-privacy.conf` (or Windows User env) sets `ORCA_TELEMETRY_DISABLED=1` and `DO_NOT_TRACK=1`.
+  2. Update `~/.config/systemd/user/orca-server.service` so `ExecStart` sets `--supervise --no-pairing --bind <127.0.0.1 or TAILSCALE_IPV4> --pairing-address <same> --port 6867 --refuse-public` with `ORCA_USER_DATA_PATH=~/.local/share/orca-server`.
+  3. Reload and restart: `systemctl --user daemon-reload && systemctl --user restart orca-server.service`.
+
+## `ERR_ORCA_NOT_INSTALLED` — Orca Selected in Stage 5 but Launcher / Server Binary Missing
+
+- **Symptom:** `STAGE_5_CONTROL_PLANE` fails with `ERR_ORCA_NOT_INSTALLED` while `CONTROL_PLANE_CHOICE` resolves to `orca` or `both`.
+- **Recovery:**
+  - If you want **Orca**, install the official Desktop package (`orca-ide` on Linux, `Orca.app` on macOS, or Windows installer) and/or extract the standalone `orca-server` archive linked at `~/.local/bin/orca-server-cli` from [Orca Releases](https://github.com/stablyai/orca/releases), keeping `orca auth status` as `Not signed in` for zero-cloud local mode.
+  - If you intentionally want **Paseo only** or **CLI-only**, set `ops_control_plane_choice: "paseo"` or `ops_control_plane_choice: "none"` in `<WORKSPACE_ROOT>/ops/host_vars/local-workstation.yml`.
+
+## `ERR_ORCA_LOCK_CONFLICT` — Orca Desktop and Headless Server Contend for `orcad.lock`
+
+- **Symptom:** closing Orca Desktop terminates active background agent sessions, or starting headless `orca-server` fails claiming another daemon lock in `~/.config/orca`.
+- **Recovery:**
+  1. Isolate headless state strictly into `ORCA_USER_DATA_PATH=~/.local/share/orca-server` (`0700`) while leaving Desktop on `~/.config/orca`.
+  2. Set `KillMode=process` and `ORCA_USER_DATA_PATH` inside `orca-server.service`, enable lingering via `loginctl enable-linger`, and restart `orca-server.service`.
+
+## `ERR_ORCA_BINARY_COLLISION` — Linux `/usr/bin/orca` Invokes GNOME Screen Reader
+
+- **Symptom:** running `orca --version` or launching `orca` on Linux starts the GNOME accessibility screen reader instead of Orca IDE/Server.
+- **Recovery:**
+  - **Never** overwrite `/usr/bin/orca`. Invoke Orca Desktop as `orca-ide` and headless server commands via `~/.local/bin/orca-server-cli`. On headless-only hosts without desktop accessibility, expose `/usr/local/bin/orca-ide` only if needed as a wrapper to `orca-server-cli`.
+
+## `ERR_PASEO_PROVIDER_MISSING` — Installed Coding Agent Unavailable (Applies When Paseo Is Enabled)
+
+- **Symptom:** an Agent CLI works in an interactive terminal (`codex --version` or `opencode --version`), but `paseo` (or `STAGE_3_AGENTS`) reports no providers or `unavailable` when `paseo` or `both` is enabled.
+- **Root Cause:** `paseo` daemon started before `~/.local/bin` or the user's npm/pnpm bin directory was present in the service environment `PATH`, or duplicate stale binaries exist on `PATH`.
 - **Recovery:**
   1. Check all visible binaries with `which -a codex claude pi agy opencode codebuddy`.
   2. Remove duplicate shims outside `~/.local/bin` using `trash-put`.
   3. Reload and restart the Paseo daemon (`systemctl --user restart paseo` or `sudo systemctl restart paseo`), then verify with `paseo ls` or `env_doctor_probe --stage 5`.
 
-## `ERR_PASEO_UNSAFE_BIND` — Paseo Listening on `0.0.0.0` or `::`
+## `ERR_PASEO_UNSAFE_BIND` — Paseo Listening on `0.0.0.0` or `::` (Applies When Paseo Is Enabled)
 
-- **Symptom:** `STAGE_5_PASEO` fails with `ERR_PASEO_UNSAFE_BIND`.
-- **Root Cause:** `~/.paseo/config.json` has `daemon.listen` set to `0.0.0.0` or an unauthenticated LAN address.
+- **Symptom:** `STAGE_5_CONTROL_PLANE` fails with `ERR_PASEO_UNSAFE_BIND` while Paseo is enabled (`paseo` or `both`).
+- **Root Cause:** `~/.paseo/config.json` has `daemon.listen` set to `0.0.0.0` or an unauthenticated LAN address, or lacks a valid `bcrypt` password hash.
 - **Recovery:**
   - Under **Path A (Tailscale)**: query the exact `tailscale0` IPv4 via `tailscale ip -4`, set string `daemon.listen` strictly to `"<TAILSCALE_IPV4>:6768"`, and set a bcrypt hash in `daemon.auth.password` via `paseo daemon set-password`.
   - Under **Path B (Official Relay)**: set string `daemon.listen` strictly to `"127.0.0.1:6768"`, enable `daemon.relay.enabled = true`, set a bcrypt hash in `daemon.auth.password` via `paseo daemon set-password`, and run `paseo pair --relay`.
@@ -51,7 +80,7 @@ Read only the section matching the error code emitted by `scripts/env_doctor_pro
 - **Recovery:**
   1. Pin a static UDP port (`tailscale_client_port`, e.g., `41641/udp`) in `/etc/default/tailscaled` and allow that UDP port on the host firewall and router port-forwarding table.
   2. Disable router Symmetric NAT or SIP ALG if configurable.
-  3. If the mobile carrier enforces strict UDP blocking, keep Tailscale DERP or switch the mobile Paseo App to **Path B (Paseo Official Relay)** with password authentication enabled.
+  3. If the mobile carrier enforces strict UDP blocking and you only need local single-host access, set `orca_bind_mode: "loopback"`, or keep Tailscale DERP / switch mobile Paseo to **Path B (Paseo Official Relay)** with password authentication enabled.
 
 ## `ERR_BROWSE_EXTENSION_DISCONNECTED` — OpenCode `browse` Relay Not Connected to Browser
 

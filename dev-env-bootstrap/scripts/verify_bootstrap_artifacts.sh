@@ -50,6 +50,8 @@ bash "${SCRIPT_DIR}/init-project-skeleton.sh" --project "$TEST_PROJ" --stack ful
 bash "${TEST_PROJ}/dev/tests/run_happy_path_e2e.sh"
 
 bash "${SCRIPT_DIR}/env_doctor_probe.sh" --workspace "$TEST_WS" --stage 2 --json >/dev/null
+printf 'ops_control_plane_choice: "none"\n' > "${TEST_WS}/ops/host_vars/local-workstation.yml"
+bash "${SCRIPT_DIR}/env_doctor_probe.sh" --workspace "$TEST_WS" --stage 5 --json >/dev/null
 bash "${SCRIPT_DIR}/self-eject.sh" --workspace "$TEST_WS" --dry-run
 
 echo "=== [4/4] Running Ansible Playbook Syntax Validation ==="
@@ -58,6 +60,10 @@ if command -v ansible-playbook >/dev/null 2>&1; then
     ansible-playbook -i "${TEST_WS}/ops/inventory/development.ini" "${TEST_WS}/ops/site.yml" --syntax-check
   "${TEST_WS}/ops/scripts/ansible/with_ansible_config.sh" \
     ansible-playbook -i "${TEST_WS}/ops/inventory/development.ini" "${TEST_WS}/ops/audit.yml" --syntax-check
+  "${TEST_WS}/ops/scripts/ansible/with_ansible_config.sh" \
+    ansible-playbook -i "${TEST_WS}/ops/inventory/development.ini" "${TEST_WS}/ops/playbooks/orca.yml" --syntax-check
+  "${TEST_WS}/ops/scripts/ansible/with_ansible_config.sh" \
+    ansible-playbook -i "${TEST_WS}/ops/inventory/development.ini" "${TEST_WS}/ops/playbooks/paseo_daemon.yml" --syntax-check
   echo "OK: Ansible playbooks passed --syntax-check."
 else
   echo "SKIP: ansible-playbook not installed on controller; structural check passed."

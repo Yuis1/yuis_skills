@@ -2,7 +2,7 @@
 # Master convergence playbook executing strictly in causal bootstrap dependency order:
 # Stage 0 (common_safety) -> Stage 1A (mirrors) -> Stage 1B (proxy_client) ->
 # Stage 2 (workspace_contract) -> Stage 3 (coding_agents) ->
-# Stage 4 (tailscale_client) -> Stage 5 (paseo_daemon)
+# Stage 4 (tailscale_client) -> Stage 5 (orca_desktop / orca_server [recommended] & optional paseo_daemon)
 - name: Converge multi-agent development workstation in bootstrap dependency order
   hosts: all
   gather_facts: true
@@ -32,6 +32,14 @@
       when: ops_enable_tailscale_client | default(true) | bool
       tags: [stage4, tailscale, network]
 
+    - role: orca_desktop
+      when: ops_enable_orca_desktop | default(true) | bool
+      tags: [stage5, orca, orca_desktop, agents]
+
+    - role: orca_server
+      when: ops_enable_orca_server | default(true) | bool
+      tags: [stage5, orca, orca_server, agents]
+
     - role: paseo_daemon
-      when: ops_enable_paseo_daemon | default(true) | bool
+      when: ops_enable_paseo_daemon | default(false) | bool
       tags: [stage5, paseo, agents]

@@ -11,7 +11,11 @@ ops_enable_proxy_client: true
 ops_enable_workspace_contract: true
 ops_enable_coding_agents: true
 ops_enable_tailscale_client: true
-ops_enable_paseo_daemon: true
+# Control plane selection: "orca" (recommended), "paseo", "both", or "none"
+ops_control_plane_choice: "orca"
+ops_enable_orca_desktop: true
+ops_enable_orca_server: true
+ops_enable_paseo_daemon: false
 
 # Stage 1A: Domestic mirrors
 npm_registry_url: "https://registry.npmmirror.com"
@@ -25,7 +29,7 @@ cargo_sparse_mirror_url: "sparse+https://mirrors.ustc.edu.cn/crates.io-index/"
 workstation_proxy_http_url: "http://127.0.0.1:7890"
 workstation_proxy_no_proxy: "localhost,127.0.0.1,::1,100.64.0.0/10,.local,.cn,npmmirror.com,tsinghua.edu.cn,ustc.edu.cn"
 
-# Stage 3: Coding Agents (installed into ~/.local/bin before Paseo starts)
+# Stage 3: Coding Agents (installed into ~/.local/bin before Orca/Paseo starts)
 coding_agents_npm_prefix: "{{ ansible_facts.user_dir }}/.local"
 coding_agents_npm_packages:
   - "@openai/codex"
@@ -35,8 +39,18 @@ coding_agents_npm_packages:
   - "opencode-ai"
   - "@opencode/browse"
 
-# Stage 4 & 5: Mobile connectivity & Paseo security boundary
+# Stage 4 & 5: Overlay network, Orca (recommended) & optional Paseo security boundary
+tailscale_client_port: 41641
+
+# Orca settings (private bind only; telemetry off by default)
+# Set orca_bind_mode to 'loopback' (127.0.0.1) or 'tailscale' (active tailscale0 IPv4)
+orca_bind_mode: "loopback"
+orca_listen_port: 6867
+orca_user_data_path: "{{ ansible_facts.user_dir }}/.local/share/orca-server"
+orca_server_cli_path: "{{ ansible_facts.user_dir }}/.local/bin/orca-server-cli"
+orca_terminal_memory_max: ""
+
+# Paseo settings (optional; enable via ops_enable_paseo_daemon: true)
 # Set paseo_mobile_connect_mode to 'tailscale' (Path A) or 'relay' (Path B)
 paseo_mobile_connect_mode: "tailscale"
 paseo_listen_port: 6768
-tailscale_client_port: 41641

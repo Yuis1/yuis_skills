@@ -25,22 +25,51 @@
 
 - **故障现象：** `STAGE_1B_PROXY` 失败，表现为海外端点（`api.openai.com`、`github.com`）连接超时，或国内镜像源（`npmmirror.com`、`tsinghua.edu.cn`）被错误发往海外代理节点。
 - **恢复步骤：**
-  - **Linux（`ShellCrash` / `v2rayA`）：** 确认 TUN 或 TProxy 分流模式已设置为绕过中国大陆域名与 IP（`CN Direct / Rule Mode`，即绕过中国大陆规则分流模式），并确认本地 HTTP/SOCKS 端口（`7890` / `20171`）已在 `127.0.0.1` 监听。
+  - **Linux（`ShellCrash` / `v2rayA`）：** 确认 TUN 或 TProxy 分流模式已设置为绕过中国大陆域名与 IP（`CN Direct / Rule Mode`，即绕过中国大陆规则分流模式），并确认本地 HTTP/SOCKS 端口（`7890` / `20171`）已在 `127.0.0.1` 监听；同时将私有或内部 Git 域名（如 `git.internal.example`）写入 `NO_PROXY`。
   - **Windows + WSL2（`v2rayN`）：** 若使用 WSL2 NAT 模式，需在 v2rayN 中勾选**“允许来自局域网的连接”**；或推荐在 `%USERPROFILE%\.wslconfig` 中开启 `networkingMode=mirrored` 镜像网络模式，使 WSL2 与 Windows 宿主机直接共享 `127.0.0.1:<proxy_port>`。
 
-## `ERR_PASEO_PROVIDER_MISSING` — 已安装的 Coding Agent 在 Paseo 中显示 `unavailable`
+## `ERR_ORCA_UNSAFE_BIND` — Orca 暴露在 `0.0.0.0`/`::` 或缺少隐私与安全参数
 
-- **故障现象：** Agent CLI 在交互终端下可正常运行（如 `codex --version` 或 `opencode --version`），但 Paseo 内该提供方状态为 `unavailable`。
-- **根本原因：** Paseo 守护进程在 `~/.local/bin` 尚未加入服务环境 `PATH` 前就已启动，或 `PATH` 中残留了失效的重复二进制包装器。
+- **故障现象：** `STAGE_5_CONTROL_PLANE` 报 `ERR_ORCA_UNSAFE_BIND` 失败。
+- **根本原因：** `orca-server` 监听在 `0.0.0.0` 或 `::` 的 `6867` 端口、`orca-server.service` 缺少 `--refuse-public` 或 `ORCA_USER_DATA_PATH=`，或未配置 `ORCA_TELEMETRY_DISABLED=1` / `DO_NOT_TRACK=1`。
+- **恢复步骤：**
+  1. 确保 `~/.config/environment.d/90-orca-privacy.conf`（或 Windows 用户环境变量）写入 `ORCA_TELEMETRY_DISABLED=1` 与 `DO_NOT_TRACK=1`。
+  2. 更新 `~/.config/systemd/user/orca-server.service`，确保 `ExecStart` 使用 `--supervise --no-pairing --bind <127.0.0.1 or TAILSCALE_IPV4> --pairing-address <same> --port 6867 --refuse-public` 并设置 `ORCA_USER_DATA_PATH=~/.local/share/orca-server`。
+  3. 重载并重启服务：`systemctl --user daemon-reload && systemctl --user restart orca-server.service`。
+
+## `ERR_ORCA_NOT_INSTALLED` — 已选择 Orca 但缺少桌面端或无头服务端
+
+- **故障现象：** `CONTROL_PLANE_CHOICE` 解析为 `orca` 或 `both`，但 `STAGE_5_CONTROL_PLANE` 报 `ERR_ORCA_NOT_INSTALLED`。
+- **恢复步骤：**
+  - 若希望使用 **Orca**，请从 [Orca Releases](https://github.com/stablyai/orca/releases) 安装官方桌面包（Linux 为 `orca-ide`、macOS 为 `Orca.app` 或 Windows 安装包）与/或解压独立无头 `orca-server` 压缩包并链接至 `~/.local/bin/orca-server-cli`，默认保持 `orca auth status` 为 `Not signed in` 以维持零云端本地模式。
+  - 若确实仅需 **Paseo** 或 **纯 CLI 工作站**，请在 `<WORKSPACE_ROOT>/ops/host_vars/local-workstation.yml` 中设置 `ops_control_plane_choice: "paseo"` 或 `ops_control_plane_choice: "none"`。
+
+## `ERR_ORCA_LOCK_CONFLICT` — Orca 桌面端与无头服务端争抢 `orcad.lock`
+
+- **故障现象：** 关闭 Orca 桌面端导致后台运行中的 Agent 会话同时终止，或启动无头 `orca-server` 时提示 `~/.config/orca` 存在锁文件冲突。
+- **恢复步骤：**
+  1. 将无头服务端数据目录严格隔离至 `ORCA_USER_DATA_PATH=~/.local/share/orca-server`（`0700`），桌面端继续独立使用 `~/.config/orca`。
+  2. 在 `orca-server.service` 中同时配置 `KillMode=process` 与 `ORCA_USER_DATA_PATH`，执行 `loginctl enable-linger` 并重启 `orca-server.service`。
+
+## `ERR_ORCA_BINARY_COLLISION` — Linux 下 `/usr/bin/orca` 误触 GNOME 屏幕阅读器
+
+- **故障现象：** 在 Linux 终端执行 `orca --version` 或 `orca` 时启动的是 GNOME 无障碍屏幕阅读器而非 Orca IDE/Server。
+- **恢复步骤：**
+  - **严禁**替换或覆盖 `/usr/bin/orca`。桌面端统一使用 `orca-ide`，无头服务端统一通过 `~/.local/bin/orca-server-cli` 调用；无桌面无障碍需求的纯无头主机如确需兼容命令，仅可谨慎提供指向 `orca-server-cli` 的 `/usr/local/bin/orca-ide`。
+
+## `ERR_PASEO_PROVIDER_MISSING` — 已安装的 Coding Agent 不可用（启用 Paseo 时适用）
+
+- **故障现象：** Agent CLI 在交互终端下可正常运行（如 `codex --version` 或 `opencode --version`），但在启用 `paseo` 或 `both` 时 `paseo`（或 `STAGE_3_AGENTS`）报告未检测到可用提供方或 `unavailable`。
+- **根本原因：** `paseo` 守护进程在 `~/.local/bin` 尚未加入服务环境 `PATH` 前就已启动，或 `PATH` 中残留了失效的重复二进制包装器。
 - **恢复步骤：**
   1. 执行 `which -a codex claude pi agy opencode codebuddy` 检查所有可见路径。
   2. 使用 `trash-put` 移除 `~/.local/bin` 之外的陈旧重复二进制或失效包装脚本。
   3. 重新加载并重启 Paseo 服务（`systemctl --user restart paseo` 或 `sudo systemctl restart paseo`），随后通过 `paseo ls` 或 `env_doctor_probe --stage 5` 复核。
 
-## `ERR_PASEO_UNSAFE_BIND` — Paseo 违规监听在 `0.0.0.0` 或 `::`
+## `ERR_PASEO_UNSAFE_BIND` — Paseo 违规监听在 `0.0.0.0` 或 `::`（启用 Paseo 时适用）
 
-- **故障现象：** `STAGE_5_PASEO` 报 `ERR_PASEO_UNSAFE_BIND` 失败。
-- **根本原因：** `~/.paseo/config.json` 将 `daemon.listen` 设置为了 `0.0.0.0` 或未受保护的局域网地址。
+- **故障现象：** 在启用 Paseo（`paseo` 或 `both`）时 `STAGE_5_CONTROL_PLANE` 报 `ERR_PASEO_UNSAFE_BIND` 失败。
+- **根本原因：** `~/.paseo/config.json` 将 `daemon.listen` 设置为了 `0.0.0.0` 或未受保护的局域网地址，或缺少有效的 `bcrypt` 密码哈希。
 - **恢复步骤：**
   - **路径 A（Tailscale 模式）：** 通过 `tailscale ip -4` 获取精确的 `tailscale0` IPv4 地址，将字符串字段 `daemon.listen` 严格设置为 `"<TAILSCALE_IPV4>:6768"`，并通过 `paseo daemon set-password` 将 bcrypt 哈希写入 `daemon.auth.password`。
   - **路径 B（官方中继模式）：** 将字符串字段 `daemon.listen` 严格设置为 `"127.0.0.1:6768"`，开启 `daemon.relay.enabled = true`，通过 `paseo daemon set-password` 设置 `daemon.auth.password` bcrypt 哈希，并运行 `paseo pair --relay` 获取配对二维码或链接。
@@ -51,7 +80,7 @@
 - **恢复步骤：**
   1. 在 `/etc/default/tailscaled` 中固定 UDP 端口（`tailscale_client_port`，如 `41641/udp`），并在主机防火墙与路由器端口转发中放行该 UDP 端口。
   2. 在路由器中关闭对称型 NAT（Symmetric NAT）与 SIP ALG。
-  3. 若移动蜂窝网络运营商强制阻断 UDP 打洞，可保留 Tailscale DERP 通路，或将手机 Paseo App 切换至启用强密码保护的**路径 B（Paseo 官方中继服务）**。
+  3. 若移动蜂窝网络运营商强制阻断 UDP 打洞且仅需单机本地使用，可将 Orca 设为 `orca_bind_mode: "loopback"`；若需移动端访问 Paseo，可保留 Tailscale DERP 或切换至启用强密码保护的**路径 B（Paseo 官方中继服务）**。
 
 ## `ERR_BROWSE_EXTENSION_DISCONNECTED` — OpenCode `browse` 未与浏览器扩展建立连接
 

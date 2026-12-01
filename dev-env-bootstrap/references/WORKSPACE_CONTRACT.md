@@ -21,8 +21,9 @@ Standardize all engineering assets under one clean root (`~/dev/<namespace>` on 
 │   │   ├── inventory/                  # Segregated development.ini and catalog.ini
 │   │   ├── group_vars/all/main.yml     # Single Source of Truth (SSOT) variables
 │   │   ├── host_vars/                  # Per-workstation overrides (Tailscale IP, ports, enabled agents)
-│   │   ├── playbooks/                  # Focused playbooks with group_vars/host_vars relative symlinks
-│   │   ├── roles/                      # Modular roles (common_safety, mirrors, proxy_client, coding_agents, paseo_daemon)
+│   │   ├── playbooks/                  # Focused playbooks (orca.yml, paseo_daemon.yml) with group_vars/host_vars symlinks
+│   │   ├── roles/                      # Modular roles (common_safety, mirrors, proxy_client, coding_agents, orca_desktop, orca_server, paseo_daemon)
+│   │   ├── templates/orca/             # Opt-in per-worktree Orca config templates (orca.yaml.example, worktreeinclude.example)
 │   │   ├── scripts/                    # Domain-scoped wrappers (scripts/ansible/, scripts/checks/)
 │   │   └── bootstrap/                  # Archived copy of dev-env-bootstrap after self-ejection
 │   ├── skills/                         # Canonical checkout of shared Agent Skills and user-level AGENTS.md
@@ -34,9 +35,10 @@ Standardize all engineering assets under one clean root (`~/dev/<namespace>` on 
 
 ### Global Toolchain and Binary Locations
 
-- **User CLI Binaries:** `~/.local/bin` (placed first on `PATH` for interactive shells and the `paseo.service` systemd unit; holds `paseo`, `codex`, `claude`, `pi`, `agy`, `opencode`, `browse`, `codebuddy`, `uv`, `dcg`).
+- **User CLI Binaries:** `~/.local/bin` (placed first on `PATH` for interactive shells, `orca-server.service`, and optional `paseo.service`; holds `orca-server-cli`, optional `paseo`, `codex`, `claude`, `pi`, `agy`, `opencode`, `browse`, `codebuddy`, `uv`, `dcg`). On Linux desktops, leave `/usr/bin/orca` (GNOME screen reader) untouched and launch Orca Desktop via `orca-ide`.
 - **User npm Prefix:** `~/.local` (`npm config set prefix ~/.local`), avoiding `sudo npm install -g` permission pollution.
 - **Shared Heavy SDKs:** `/opt/<sdk>` (such as `/opt/flutter`, `/opt/nodejs` owned by the developer group) or `~/.local/share/<sdk>`—never place SDKs or persistent caches inside `/tmp`.
+- **Orca Headless Isolation & Worktree-Scoped Skills:** Keep headless `orca-server` state in `~/.local/share/orca-server` (`0700` via `ORCA_USER_DATA_PATH`) separated from Desktop `~/.config/orca`; optionally copy `ops/templates/orca/orca.yaml.example` so Orca's `setup` hook installs bundled skills strictly `--local` per linked worktree and adds `.agents/skills/` to `git rev-parse --git-path info/exclude` without polluting `~/.agents/skills`.
 
 ## 2. Canonical Green-Field Project Directory Contract
 

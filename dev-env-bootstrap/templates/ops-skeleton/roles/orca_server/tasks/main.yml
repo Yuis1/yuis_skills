@@ -1,0 +1,72 @@
+---
+- name: Ensure isolated Orca headless user data directory exists with mode 0700
+  ansible.builtin.file:
+    path: "{{ orca_user_data_path }}"
+    state: directory
+    mode: "0700"
+
+- name: Ensure ~/.config/environment.d and ~/.config/systemd/user exist on Linux
+  ansible.builtin.file:
+    path: "{{ ansible_facts.user_dir }}/{{ item }}"
+    state: directory
+    mode: "0755"
+  loop:
+    - ".config/environment.d"
+    - ".config/systemd/user"
+  when: ansible_facts.system | default('Linux') == 'Linux'
+
+- name: Compute effective Orca headless server bind IP address
+  ansible.builtin.set_fact:
+    orca_effective_bind_ip: >-
+      {{
+        (workstation_tailscale_ipv4 | default('') | trim)
+        if (orca_bind_mode | default('loopback') == 'tailscale')
+        else '127.0.0.1'
+      }}
+
+- name: Assert Tailscale IPv4 is available and bind IP is never a wildcard address
+  ansible.builtin.assert:
+    that:
+      - (orca_bind_mode | default('loopback') != 'tailscale') or ((orca_effective_bind_ip | default('')) | length > 0)
+      - (orca_effective_bind_ip | default('')) not in ['0.0.0.0', '::', '*']
+    fail_msg: >-
+      Unsafe or unresolvable Orca bind address '{{ orca_effective_bind_ip | default('') }}'.
+      Never fall back to 0.0.0.0/::; authenticate Tailscale first or set orca_bind_mode=loopback.
+  when: not ansible_check_mode
+
+- name: Configure telemetry opt-out environment variables for Orca
+  ansible.builtin.copy:
+    dest: "{{ ansible_facts.user_dir }}/.config/environment.d/90-orca-privacy.conf"
+    mode: "0644"
+    content: |
+      ORCA_TELEMETRY_DISABLED=1
+      DO_NOT_TRACK=1
+  when: ansible_facts.system | default('Linux') == 'Linux'
+
+- name: Configure systemd user service for Orca headless server (isolated user data, --refuse-public)
+  ansible.builtin.copy:
+    dest: "{{ ansible_facts.user_dir }}/.config/systemd/user/orca-server.service"
+    mode: "0644"
+    content: |
+      [Unit]
+      Description=Orca Headless Server (Isolated User Data, Private Bind)
+      After=network-online.target
+
+      [Service]
+      Type=simple
+      KillMode=process
+      Environment="PATH={{ ansible_facts.user_dir }}/.local/bin:/usr/local/bin:/usr/bin:/bin"
+      Environment="ORCA_USER_DATA_PATH={{ orca_user_data_path }}"
+      Environment="ORCA_TELEMETRY_DISABLED=1"
+      Environment="DO_NOT_TRACK=1"
+      {% if (orca_terminal_memory_max | default('') | length) > 0 %}
+      Environment="ORCA_TERMINAL_MEMORY_MAX={{ orca_terminal_memory_max }}"
+      Environment="ORCA_TERMINAL_MEMORY_SWAP_MAX=0"
+      {% endif %}
+      ExecStart={{ orca_server_cli_path }} serve --supervise --no-pairing --bind {{ orca_effective_bind_ip }} --pairing-address {{ orca_effective_bind_ip }} --port {{ orca_listen_port }} --refuse-public
+      Restart=on-failure
+      RestartSec=3
+
+      [Install]
+      WantedBy=default.target
+  when: ansible_facts.system | default('Linux') == 'Linux'

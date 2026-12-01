@@ -12,8 +12,8 @@ flowchart TD
     S1A --> S3["Stage 3: Core Runtimes & Coding Agent CLIs (Node, uv, Codex, Claude, Pi, Agy, OpenCode+Browse, CodeBuddy)"]
     S1B --> S3
     S2 --> S3
-    S3 --> S4["Stage 4: Mobile Connectivity Mode (Path A: Tailscale tailscale0 IP / Path B: Official Relay)"]
-    S3 --> S5["Stage 5: Paseo Daemon Service, Password Auth & Mobile Pairing"]
+    S3 --> S4["Stage 4: Overlay Network & Access Mode (Tailscale 100.x.y.z / Loopback / Paseo Relay)"]
+    S3 --> S5["Stage 5: Optional Control Plane (Orca [Recommended] / Paseo / Both / None)"]
     S4 --> S5
     S5 --> S6["Stage 6: Ansible IaC Convergence, End-to-End Doctor Judge & Self-Ejection"]
 ```
@@ -27,13 +27,13 @@ flowchart TD
    - 在国内网络环境的一台裸机上，代理客户端与语言运行时（`Node.js`、`uv`、`Ansible`、`Docker`）最初都不存在。率先配置国内软件仓库镜像，能让 `apt`、`winget`、`npm`、`pip`/`uv` 与 `Docker` 在代理尚未启动前就满速拉取基础运行时。
    - 当 **Stage 1B（分流代理）** 启动后，国内镜像源继续保持直连（`DIRECT`），而海外 AI 接口（`api.openai.com`、`api.anthropic.com`、`generativelanguage.googleapis.com`、`github.com`）走代理隧道，避免全局代理拖慢国内下载或劫持局域网流量。
 3. **Stage 2（工作区契约与 `.local-secrets/`）先于 Stage 3–5（凭据录入与 IaC）：**
-   - Coding Agents、代理订阅、Tailscale 密钥以及 Paseo 连接密码都需要安全的持久化落盘位置与统一的 `AGENTS.md` 指令源。提前建立 `<WORKSPACE_ROOT>/ops/.local-secrets/`（`0700`）并检出 `<WORKSPACE_ROOT>/skills`，能为后续阶段提供唯一权威的本地机密库与指令源，避免凭据散落在临时文件中。
-4. **Stage 3（Coding Agent CLIs 进入 `PATH`）先于 Stage 5（Paseo Daemon 启动）：**
-   - `paseo` 守护进程在启动时会扫描其运行环境 `PATH`（`~/.local/bin`、`/usr/local/bin`）以发现可用的 Agent 提供方（`codex`、`claude`、`pi`、`antigravity`、`opencode`、`codebuddy-code`）。
-   - 如果在安装各 Coding Agent CLI 前就启动 Paseo，或者将 Agent 装入未导出的私有包管理器目录而未重启服务，对应提供方在 Paseo 内会一直处于 `unavailable` 状态。
-5. **Stage 4（`tailscale0` IPv4 就绪）先于 Stage 5（Paseo 监听地址绑定）：**
-   - 为严格落实“零局域网裸奔”安全边界，Paseo 仅绑定 `127.0.0.1` 以及（当选择路径 A 时）本机 `tailscale0` 的精确 IPv4 地址（`100.x.y.z`）。
-   - 若在 `tailscaled` 完成登录且 `tailscale0` 获得 IP 之前尝试绑定 Tailscale 地址，守护进程要么因 `EADDRNOTAVAIL` 启动失败，要么诱使操作者错误退回 `0.0.0.0` 全接口监听（严格禁止）。
+   - Coding Agents、代理订阅、Tailscale 密钥以及可选 Paseo 鉴权信息都需要安全的持久化落盘位置与统一的 `AGENTS.md` 指令源。提前建立 `<WORKSPACE_ROOT>/ops/.local-secrets/`（`0700`）并检出 `<WORKSPACE_ROOT>/skills`，能为后续阶段提供唯一权威的本地机密库与指令源，避免凭据散落在临时文件中。
+4. **Stage 3（Coding Agent CLIs 进入 `PATH`）先于 Stage 5（Orca / Paseo 控制面启动）：**
+   - Orca 与 `paseo` 守护进程启动时都会检索环境变量 `PATH`（`~/.local/bin`、`/usr/local/bin`）以解析已安装的 Coding Agent CLI（`codex`、`claude`、`pi`、`antigravity`、`opencode`、`codebuddy-code`）。
+   - 在配置 Stage 5 之前率先将 Agent 二进制安装到 `~/.local/bin`，可避免 Paseo 中出现 `unavailable` 或 Orca 中找不到可执行运行时的故障。
+5. **Stage 4（覆盖网络与进程/数据隔离）先于 Stage 5（Orca / Paseo 监听地址绑定）：**
+   - Orca 与 Paseo 均严格限定绑定 `127.0.0.1` 或本机已校验的 `tailscale0` IPv4（`100.x.y.z`）；严禁在 `tailscale0` 就绪前启动远端监听，否则服务会因 `EADDRNOTAVAIL` 失败或诱使操作者误开危险的 `0.0.0.0` 监听。Orca 强制开启 `--refuse-public --no-pairing`，Paseo 强制使用 `bcrypt` 密码鉴权。
+   - 在 Linux 下，Orca 通过将桌面端保留为 `orca-ide`、无头服务端落位至 `~/.local/bin/orca-server-cli` 来避开 `/usr/bin/orca`（GNOME 屏幕阅读器）命名冲突；通过 `ORCA_USER_DATA_PATH=~/.local/share/orca-server` 与桌面端 `~/.config/orca` 隔离数据目录（配合 `KillMode=process`，防止 `orcad.lock` 锁冲突及关闭桌面端时误杀无头会话），并强制注入 `ORCA_TELEMETRY_DISABLED=1` 与 `DO_NOT_TRACK=1`。
 
 ## 阶段断点回执契约
 
@@ -46,6 +46,6 @@ flowchart TD
 | `STAGE_1B_PROXY` | `STAGE_1A_MIRRORS` | `env_doctor_probe --stage 1b` | 海外 AI/GitHub 端点经由代理 TLS 握手成功；国内镜像保持直连 |
 | `STAGE_2_WORKSPACE` | `STAGE_1B_PROXY` | `env_doctor_probe --stage 2` | `<WORKSPACE_ROOT>`、`.worktrees`、`ops/` 与 `.local-secrets/`（`0700`）已建立 |
 | `STAGE_3_AGENTS` | `STAGE_1A_MIRRORS`, `STAGE_1B_PROXY`, `STAGE_2_WORKSPACE` | `env_doctor_probe --stage 3` | 所选 Agent CLI 可在 `~/.local/bin` 解析；全局 `AGENTS.md` 与技能软链已对齐 |
-| `STAGE_4_NETWORK` | `STAGE_3_AGENTS` | `env_doctor_probe --stage 4` | 路径 A：`tailscale status` 在线且持有 `100.x.y.z`；路径 B：`RELAY_MODE=official` |
-| `STAGE_5_PASEO` | `STAGE_3_AGENTS`, `STAGE_4_NETWORK` | `env_doctor_probe --stage 5` | `paseo` 服务活跃；无 `0.0.0.0` 监听；密码鉴权生效；Provider 列表正常 |
-| `STAGE_6_IAC` | `STAGE_5_PASEO` | `env_doctor_probe --stage 6` | `ansible-playbook --syntax-check` 通过；总诊断报告全绿；向导完成自退场 |
+| `STAGE_4_NETWORK` | `STAGE_3_AGENTS` | `env_doctor_probe --stage 4` | Tailscale 在线持有 `100.x.y.z`、纯本地 `loopback`、`RELAY_MODE=official` 或 `none` 跳过 |
+| `STAGE_5_CONTROL_PLANE` | `STAGE_3_AGENTS`, `STAGE_4_NETWORK` | `env_doctor_probe --stage 5` | 所选控制面健康：Orca（关闭遥测、`--refuse-public`、隔离 `ORCA_USER_DATA_PATH`、`6867` 无 `0.0.0.0`）、可选 Paseo（`0600` 配置、`bcrypt` 鉴权、`6768` 无 `0.0.0.0`）、`both` 或 `none` |
+| `STAGE_6_IAC` | `STAGE_5_CONTROL_PLANE` | `env_doctor_probe --stage 6` | `ansible-playbook --syntax-check` 通过；总诊断报告全绿；向导完成自退场 |

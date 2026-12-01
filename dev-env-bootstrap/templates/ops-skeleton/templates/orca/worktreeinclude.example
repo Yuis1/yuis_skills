@@ -1,0 +1,4 @@
+# Copy to <PROJECT_ROOT>/.worktreeinclude to copy untracked local environment files
+# into new Orca-managed worktrees automatically. Keep secret-bearing files ignored by Git.
+.local-secrets/*.env
+.env.local

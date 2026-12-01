@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Deterministic Outside Judge for dev-env-bootstrap (Stage 0 -> Stage 6).
 # Probes real system state, mirror configuration, proxy reachability, agent CLIs,
-# Paseo listener security, and Ansible IaC syntax. Never relies on narrative self-reporting.
+# Orca/Paseo control-plane security, and Ansible IaC syntax. Never relies on narrative self-reporting.
 
 set -euo pipefail
 
@@ -37,6 +37,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -55,6 +56,52 @@ def run_cmd(argv: list[str], timeout: int = 8) -> tuple[int, str, str]:
         return res.returncode, res.stdout.strip(), res.stderr.strip()
     except Exception as exc:
         return 1, "", str(exc)
+
+
+def read_local_workstation_config() -> tuple[dict[str, str], dict[str, str]]:
+    host_vars: dict[str, str] = {}
+    env_vars: dict[str, str] = {}
+    hv_path = workspace_root / "ops/host_vars/local-workstation.yml"
+    if hv_path.is_file():
+        for raw_line in hv_path.read_text(encoding="utf-8", errors="ignore").splitlines():
+            line = raw_line.strip()
+            if not line or line.startswith("#") or line == "---" or ":" not in line:
+                continue
+            key, val = line.split(":", 1)
+            val = val.strip().strip('"').strip("'").lower()
+            host_vars[key.strip()] = val
+    env_path = workspace_root / "ops/.local-secrets/bootstrap.env"
+    if env_path.is_file():
+        for raw_line in env_path.read_text(encoding="utf-8", errors="ignore").splitlines():
+            line = raw_line.strip()
+            if not line or line.startswith("#") or "=" not in line:
+                continue
+            key, val = line.split("=", 1)
+            val = val.strip().strip("'").strip('"')
+            env_vars[key.strip()] = val
+    return host_vars, env_vars
+
+
+def detect_control_plane_choice() -> tuple[str, dict[str, str], dict[str, str]]:
+    host_vars, env_vars = read_local_workstation_config()
+    raw_choice = host_vars.get("ops_control_plane_choice") or env_vars.get("CONTROL_PLANE_CHOICE", "").lower()
+    if raw_choice in {"orca", "paseo", "both", "none"}:
+        return raw_choice, host_vars, env_vars
+
+    has_orca = any(
+        [
+            shutil.which("orca-ide") is not None,
+            shutil.which("orca-server-cli") is not None,
+            Path("/Applications/Orca.app").exists(),
+            (home / ".config/systemd/user/orca-server.service").exists(),
+        ]
+    )
+    has_paseo = (shutil.which("paseo") is not None) or (home / ".paseo/config.json").exists()
+    if has_orca and has_paseo:
+        return "both", host_vars, env_vars
+    if has_paseo and not has_orca:
+        return "paseo", host_vars, env_vars
+    return "orca", host_vars, env_vars
 
 
 def check_stage_0() -> dict:
@@ -99,7 +146,7 @@ def check_stage_1a() -> dict:
 
 def check_stage_1b() -> dict:
     env_proxy = any(os.environ.get(k) for k in ("HTTPS_PROXY", "https_proxy", "HTTP_PROXY", "http_proxy", "ALL_PROXY"))
-    ts_or_tun = Path("/sys/class/net/tun0").exists() or Path("/sys/class/net/ Meta").exists() or Path("/sys/class/net/utun").exists()
+    ts_or_tun = Path("/sys/class/net/tun0").exists() or Path("/sys/class/net/Meta").exists() or Path("/sys/class/net/utun").exists()
     rc_ss, out_ss, _ = run_cmd(["ss", "-tln"])
     common_proxy_ports = any(p in out_ss for p in (":7890 ", ":7891 ", ":10808 ", ":10809 ", ":20171 ", ":20172 "))
     passed = env_proxy or ts_or_tun or common_proxy_ports
@@ -152,6 +199,7 @@ def check_stage_3() -> dict:
 
 
 def check_stage_4() -> dict:
+    choice, host_vars, env_vars = detect_control_plane_choice()
     ts_bin = shutil.which("tailscale") is not None
     rc_ts, out_ts, _ = run_cmd(["tailscale", "ip", "-4"]) if ts_bin else (1, "", "")
     ts_ip = out_ts.splitlines()[0].strip() if (rc_ts == 0 and out_ts) else ""
@@ -163,21 +211,86 @@ def check_stage_4() -> dict:
             relay_enabled = bool(cfg.get("daemon", {}).get("relay", {}).get("enabled", False))
         except Exception:
             relay_enabled = False
-    passed = bool(ts_ip) or relay_enabled
+    orca_bind_mode = host_vars.get("orca_bind_mode") or env_vars.get("ORCA_BIND_MODE", "loopback").lower()
+    paseo_mode = host_vars.get("paseo_mobile_connect_mode") or env_vars.get("MOBILE_CONNECT_MODE", "tailscale").lower()
+    orca_needs_ts = (choice in {"orca", "both"}) and (orca_bind_mode == "tailscale")
+    paseo_needs_ts = (choice in {"paseo", "both"}) and (paseo_mode == "tailscale") and (not relay_enabled)
+    passed = (
+        bool(ts_ip)
+        or (choice == "none")
+        or ((not orca_needs_ts) and (not paseo_needs_ts))
+        or (choice == "paseo" and relay_enabled)
+    )
     return {
         "stage": "STAGE_4_NETWORK",
         "status": "pass" if passed else "warn",
         "error_code": None if passed else "ERR_TAILSCALE_RELAY_ONLY",
         "facts": {
+            "control_plane_choice": choice,
             "tailscale_installed": ts_bin,
             "tailscale_ipv4": ts_ip or None,
+            "orca_bind_mode": orca_bind_mode,
             "official_relay_enabled": relay_enabled,
         },
     }
 
 
-def check_stage_5() -> dict:
-    import re
+def probe_orca_control_plane(host_vars: dict[str, str], env_vars: dict[str, str]) -> tuple[bool, str | None, dict]:
+    orca_ide = shutil.which("orca-ide")
+    orca_server_cli = shutil.which("orca-server-cli")
+    orca_app = Path("/Applications/Orca.app").exists()
+    orca_generic = (not sys.platform.startswith("linux")) and (shutil.which("orca") is not None)
+    orca_installed = bool(orca_ide or orca_server_cli or orca_app or orca_generic)
+
+    env_d_file = home / ".config/environment.d/90-orca-privacy.conf"
+    env_d_text = env_d_file.read_text(encoding="utf-8", errors="ignore") if env_d_file.is_file() else ""
+    telem_off = ("ORCA_TELEMETRY_DISABLED=1" in env_d_text) or (os.environ.get("ORCA_TELEMETRY_DISABLED") == "1")
+    dnt_on = ("DO_NOT_TRACK=1" in env_d_text) or (os.environ.get("DO_NOT_TRACK") == "1")
+    privacy_env_ok = telem_off and dnt_on
+
+    unit_path = home / ".config/systemd/user/orca-server.service"
+    unit_present = unit_path.is_file()
+    unit_hardened = True
+    if unit_present:
+        unit_text = unit_path.read_text(encoding="utf-8", errors="ignore")
+        has_refuse_public = "--refuse-public" in unit_text
+        has_user_data = "ORCA_USER_DATA_PATH=" in unit_text
+        has_telem = "ORCA_TELEMETRY_DISABLED=1" in unit_text
+        has_wildcard_unit = ("0.0.0.0" in unit_text) or ("--bind ::" in unit_text) or ("--bind *" in unit_text)
+        unit_hardened = has_refuse_public and has_user_data and has_telem and (not has_wildcard_unit)
+
+    port_raw = host_vars.get("orca_listen_port") or env_vars.get("ORCA_LISTEN_PORT", "6867")
+    port = port_raw if port_raw.isdigit() else "6867"
+    orca_unsafe_listen = False
+    if shutil.which("ss"):
+        rc_ss, out_ss, _ = run_cmd(["ss", "-tln"])
+        if rc_ss == 0:
+            for line in out_ss.splitlines():
+                if f":{port} " in line or line.rstrip().endswith(f":{port}"):
+                    if any(w in line for w in (f"0.0.0.0:{port}", f"*:{port}", f"[::]:{port}", f":::{port}")):
+                        orca_unsafe_listen = True
+
+    orca_pass = orca_installed and privacy_env_ok and unit_hardened and (not orca_unsafe_listen)
+    err = None
+    if not orca_pass:
+        if orca_unsafe_listen or not unit_hardened or (orca_installed and not privacy_env_ok):
+            err = "ERR_ORCA_UNSAFE_BIND"
+        else:
+            err = "ERR_ORCA_NOT_INSTALLED"
+
+    facts = {
+        "orca_ide_installed": bool(orca_ide or orca_app),
+        "orca_server_cli_installed": bool(orca_server_cli),
+        "privacy_env_configured": privacy_env_ok,
+        "systemd_user_unit_present": unit_present,
+        "systemd_unit_hardened": unit_hardened,
+        "zero_wildcard_bind": not orca_unsafe_listen,
+        "listen_port": int(port),
+    }
+    return orca_pass, err, facts
+
+
+def probe_paseo_control_plane() -> tuple[bool, str | None, dict]:
     paseo_bin = shutil.which("paseo") is not None
     cfg_path = home / ".paseo/config.json"
     unsafe_bind = True
@@ -199,19 +312,55 @@ def check_stage_5() -> dict:
             pass
     systemd_unit = (home / ".config/systemd/user/paseo.service").exists()
     passed = paseo_bin and cfg_path.exists() and (not unsafe_bind) and has_bcrypt_password
-    err = "ERR_PASEO_UNSAFE_BIND" if (unsafe_bind or not has_bcrypt_password) else (None if passed else "ERR_PASEO_PROVIDER_MISSING")
+    err = None if passed else ("ERR_PASEO_UNSAFE_BIND" if (unsafe_bind or not has_bcrypt_password) else "ERR_PASEO_PROVIDER_MISSING")
+    facts = {
+        "paseo_cli_installed": paseo_bin,
+        "config_exists": cfg_path.exists(),
+        "listen": listen_str,
+        "zero_wildcard_bind": not unsafe_bind,
+        "bcrypt_password_configured": has_bcrypt_password,
+        "systemd_user_unit_present": systemd_unit,
+    }
+    return passed, err, facts
+
+
+def check_stage_5() -> dict:
+    choice, host_vars, env_vars = detect_control_plane_choice()
+    if choice == "none":
+        return {
+            "stage": "STAGE_5_CONTROL_PLANE",
+            "status": "pass",
+            "error_code": None,
+            "facts": {
+                "control_plane_choice": "none",
+                "skipped_by_user": True,
+            },
+        }
+
+    facts: dict = {"control_plane_choice": choice}
+    passed = True
+    err: str | None = None
+
+    if choice in {"orca", "both"}:
+        orca_ok, orca_err, orca_facts = probe_orca_control_plane(host_vars, env_vars)
+        facts["orca"] = orca_facts
+        if not orca_ok:
+            passed = False
+            err = orca_err
+
+    if choice in {"paseo", "both"}:
+        paseo_ok, paseo_err, paseo_facts = probe_paseo_control_plane()
+        facts["paseo"] = paseo_facts
+        if not paseo_ok:
+            passed = False
+            if err is None or paseo_err == "ERR_PASEO_UNSAFE_BIND":
+                err = paseo_err if err != "ERR_ORCA_UNSAFE_BIND" else err
+
     return {
-        "stage": "STAGE_5_PASEO",
+        "stage": "STAGE_5_CONTROL_PLANE",
         "status": "pass" if passed else "fail",
         "error_code": err,
-        "facts": {
-            "paseo_cli_installed": paseo_bin,
-            "config_exists": cfg_path.exists(),
-            "listen": listen_str,
-            "zero_wildcard_bind": not unsafe_bind,
-            "bcrypt_password_configured": has_bcrypt_password,
-            "systemd_user_unit_present": systemd_unit,
-        },
+        "facts": facts,
     }
 
 

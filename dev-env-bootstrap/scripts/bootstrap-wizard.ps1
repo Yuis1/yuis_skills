@@ -7,9 +7,9 @@
   Stage 1A: Domestic package mirrors FIRST (npm, pip/uv, Go, Cargo, Flutter).
   Stage 1B: Split-tunnel proxy SECOND (v2rayN TUN / LAN sharing for WSL2 & Git Bash).
   Stage 2: Canonical workspace directory contract (D:\dev\<namespace> or ~\dev\<namespace>, .worktrees, ops/, .local-secrets/).
-  Stage 3: Core runtimes & Coding Agent CLIs (Codex, Claude, Pi, Antigravity, OpenCode + Browse, CodeBuddy) BEFORE Paseo.
-  Stage 4: Mobile connectivity mode selection (Tailscale Direct vs Paseo Official Relay).
-  Stage 5: Paseo Daemon config (0600 boundary, never 0.0.0.0), non-empty hidden password capture, mobile pairing guide.
+  Stage 3: Core runtimes & Coding Agent CLIs (Codex, Claude, Pi, Antigravity, OpenCode + Browse, CodeBuddy) BEFORE Orca/Paseo.
+  Stage 4: Overlay network & remote access mode selection (Tailscale Direct vs Loopback / Paseo Relay).
+  Stage 5: Optional Agent Control Plane — Orca Desktop/CLI (Recommended, zero-cloud privacy env) and/or Paseo Daemon (0600 boundary, bcrypt password).
   Stage 6: Ansible IaC host_vars convergence, end-to-end outside judge probe (env_doctor_probe.ps1), and self-ejection.
 #>
 param(
@@ -160,7 +160,7 @@ Write-Host "  ✓ Workspace initialized at $WorkspaceRoot" -ForegroundColor Gree
 Read-Host "  Press Enter to continue" | Out-Null
 
 # ── Stage 5/8 (Stage 3): Coding Agent CLIs & Out-of-Band Keys ────────────────
-Write-Stage 5 $TotalStages "Stage 3 · Coding Agent CLIs (Installed Before Paseo Startup)"
+Write-Stage 5 $TotalStages "Stage 3 · Coding Agent CLIs (Installed Before Orca/Paseo Startup)"
 if (Get-Command npm -ErrorAction SilentlyContinue) {
   $inst = Read-Host "  Install/update Codex, Claude Code, Pi, CodeBuddy, OpenCode, and Browse globally via npm? [y/N]"
   if ($inst -match '^[Yy]') {
@@ -179,10 +179,17 @@ if ($openaiKey) { $envLines += "OPENAI_API_KEY='$openaiKey'" }
 $deepseekKey = Read-SecretPlain "Optional DEEPSEEK_API_KEY"
 if ($deepseekKey) { $envLines += "DEEPSEEK_API_KEY='$deepseekKey'" }
 
-# ── Stage 6/8 (Stage 4): Mobile Connectivity Mode (Tailscale vs Official Relay)
-Write-Stage 6 $TotalStages "Stage 4 · Mobile Connectivity Mode (Tailscale Direct vs Official Relay)"
-$mode = Read-Host "  Mobile connection mode ('tailscale' or 'relay') [Enter keeps tailscale]"
+# ── Stage 6/8 (Stage 4): Overlay Network & Remote Access Mode ────────────────
+Write-Stage 6 $TotalStages "Stage 4 · Overlay Network & Remote Access Mode (Tailscale Direct vs Loopback / Relay)"
+Write-Host "  • tailscale: Private mesh access (recommended for cross-device / mobile access)." -ForegroundColor DarkGray
+Write-Host "  • loopback:  Local-only 127.0.0.1 mode (ideal for local Orca Desktop/CLI workstations)." -ForegroundColor DarkGray
+Write-Host "  • relay:     No Tailscale; keep listener on 127.0.0.1 and use Paseo Official Relay." -ForegroundColor DarkGray
+$mode = Read-Host "  Connectivity mode ('tailscale', 'loopback', or 'relay') [Enter keeps tailscale]"
 if ([string]::IsNullOrWhiteSpace($mode)) { $mode = "tailscale" }
+if ($mode -notin @("tailscale", "loopback", "relay")) {
+  Write-Warning "Unrecognized mode '$mode'; defaulting to 'tailscale'."
+  $mode = "tailscale"
+}
 $tsIp = ""
 if ($mode -eq "tailscale") {
   if (Get-Command tailscale -ErrorAction SilentlyContinue) {
@@ -190,73 +197,124 @@ if ($mode -eq "tailscale") {
     if ($tsIp) { $tsIp = $tsIp.Trim() }
   }
   if ([string]::IsNullOrWhiteSpace($tsIp)) {
-    $tsIp = Read-Host "  Tailscale IPv4 (100.x.y.z, or leave blank to switch to Official Relay)"
+    $tsIp = Read-Host "  Tailscale IPv4 (100.x.y.z, or leave blank to switch to loopback)"
   }
   if ($tsIp -notmatch '^100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.\d{1,3}\.\d{1,3}$') {
-    Write-Warning "No valid Tailscale CGNAT IPv4 (100.64.0.0/10); falling back to Official Relay mode."
+    Write-Warning "No valid Tailscale CGNAT IPv4 (100.64.0.0/10); falling back to loopback mode."
     $tsIp = ""
-    $mode = "relay"
+    $mode = "loopback"
   }
 }
 
-# ── Stage 7/8 (Stage 5): Paseo Daemon, Strong Password & Mobile Pairing ──────
-Write-Stage 7 $TotalStages "Stage 5 · Paseo Daemon Security, Strong Password & Mobile Pairing"
-if (Get-Command npm -ErrorAction SilentlyContinue) {
-  if (-not (Get-Command paseo -ErrorAction SilentlyContinue)) {
-    npm install -g --ignore-scripts @getpaseo/cli
-  }
-}
-$paseoPass = ""
-while ([string]::IsNullOrWhiteSpace($paseoPass)) {
-  $paseoPass = Read-SecretPlain "Enter strong Paseo connection password (required, non-empty)"
-  if ([string]::IsNullOrWhiteSpace($paseoPass)) {
-    Write-Warning "Paseo connection password cannot be empty."
-  }
+# ── Stage 7/8 (Stage 5): Optional Control Plane (Orca Recommended, Paseo Optional)
+Write-Stage 7 $TotalStages "Stage 5 · Optional Agent Control Plane (Orca Recommended, Paseo Optional)"
+Write-Host "  • orca  [Recommended]: Local-first Orca Desktop/CLI (port 6867, telemetry off, zero cloud login)." -ForegroundColor Green
+Write-Host "  • paseo [Optional]:    Paseo background daemon (@getpaseo/cli, port 6768, bcrypt password + mobile)."
+Write-Host "  • both  [Dual-Plane]:  Run Orca (6867) and Paseo (6768) side by side cleanly."
+Write-Host "  • none  [CLI-Only]:    Skip both control planes."
+$controlPlane = Read-Host "  Choose control plane ('orca' [recommended], 'paseo', 'both', or 'none') [Enter keeps orca]"
+if ([string]::IsNullOrWhiteSpace($controlPlane)) { $controlPlane = "orca" }
+if ($controlPlane -notin @("orca", "paseo", "both", "none")) {
+  Write-Warning "Unrecognized choice '$controlPlane'; defaulting to 'orca'."
+  $controlPlane = "orca"
 }
 
-$paseoHash = $paseoPass
-if ($paseoPass -notmatch '^\$2[aby]\$\d{2}\$[./A-Za-z0-9]{53}$') {
-  $env:PASEO_RAW_PASS = $paseoPass
-  $paseoHash = (& node -e "const b=require('bcryptjs'); console.log(b.hashSync(process.env.PASEO_RAW_PASS, 12));" 2>$null)
-  Remove-Item Env:\PASEO_RAW_PASS -ErrorAction SilentlyContinue
-  if (-not $paseoHash -or $paseoHash -notmatch '^\$2[aby]\$\d{2}\$[./A-Za-z0-9]{53}$') {
-    Write-Host "  • Running 'paseo daemon set-password' to store a bcrypt hash directly..." -ForegroundColor Yellow
-    if (Get-Command paseo -ErrorAction SilentlyContinue) { & paseo daemon set-password }
-  }
-}
-$paseoPass = $null
+$enableOrcaDesktop = $false
+$enableOrcaServer = $false
+$enablePaseoDaemon = $false
 
 $envLines += "MOBILE_CONNECT_MODE='$mode'"
 $envLines += "TAILSCALE_IPV4='$tsIp'"
+$envLines += "CONTROL_PLANE_CHOICE='$controlPlane'"
+$envLines += "ORCA_BIND_MODE='loopback'"
+$envLines += "ORCA_LISTEN_PORT='6867'"
+
+if ($controlPlane -eq "orca" -or $controlPlane -eq "both") {
+  $enableOrcaDesktop = $true
+  [Environment]::SetEnvironmentVariable("ORCA_TELEMETRY_DISABLED", "1", "User")
+  [Environment]::SetEnvironmentVariable("DO_NOT_TRACK", "1", "User")
+  $env:ORCA_TELEMETRY_DISABLED = "1"
+  $env:DO_NOT_TRACK = "1"
+  Write-Host "  ✓ Set User environment ORCA_TELEMETRY_DISABLED=1 and DO_NOT_TRACK=1." -ForegroundColor Green
+
+  $orcaExe = Get-Command orca -ErrorAction SilentlyContinue
+  $orcaLocalExe = Join-Path $env:LOCALAPPDATA "Programs\Orca\Orca.exe"
+  if ($orcaExe -or (Test-Path $orcaLocalExe)) {
+    Write-Host "  ✓ Orca Desktop/CLI detected." -ForegroundColor Green
+  } else {
+    Write-Host "  • Download official Orca Desktop installer from: https://github.com/stablyai/orca/releases" -ForegroundColor Yellow
+    Write-Host "  • Zero-cloud default: leave 'orca auth status' signed out; rely on local 'gh'/'glab' CLIs (add internal Git hosts to NO_PROXY)." -ForegroundColor DarkGray
+    $openOrca = Read-Host "  Open https://github.com/stablyai/orca/releases in browser now? [y/N]"
+    if ($openOrca -match '^[Yy]') {
+      Start-Process "https://github.com/stablyai/orca/releases"
+    }
+  }
+  Write-Host "  • Optional WSL2/worktree template: $($OpsDir)\templates\orca\orca.yaml.example (--local worktree skills isolation)." -ForegroundColor DarkGray
+}
+
+if ($controlPlane -eq "paseo" -or $controlPlane -eq "both") {
+  $enablePaseoDaemon = $true
+  if (Get-Command npm -ErrorAction SilentlyContinue) {
+    if (-not (Get-Command paseo -ErrorAction SilentlyContinue)) {
+      npm install -g --ignore-scripts @getpaseo/cli
+    }
+  }
+  $paseoPass = ""
+  while ([string]::IsNullOrWhiteSpace($paseoPass)) {
+    $paseoPass = Read-SecretPlain "Enter strong Paseo connection password (required, non-empty)"
+    if ([string]::IsNullOrWhiteSpace($paseoPass)) {
+      Write-Warning "Paseo connection password cannot be empty."
+    }
+  }
+
+  $paseoHash = $paseoPass
+  if ($paseoPass -notmatch '^\$2[aby]\$\d{2}\$[./A-Za-z0-9]{53}$') {
+    $env:PASEO_RAW_PASS = $paseoPass
+    $paseoHash = (& node -e "const b=require('bcryptjs'); console.log(b.hashSync(process.env.PASEO_RAW_PASS, 12));" 2>$null)
+    Remove-Item Env:\PASEO_RAW_PASS -ErrorAction SilentlyContinue
+    if (-not $paseoHash -or $paseoHash -notmatch '^\$2[aby]\$\d{2}\$[./A-Za-z0-9]{53}$') {
+      Write-Host "  • Running 'paseo daemon set-password' to store a bcrypt hash directly..." -ForegroundColor Yellow
+      if (Get-Command paseo -ErrorAction SilentlyContinue) { & paseo daemon set-password }
+    }
+  }
+  $paseoPass = $null
+
+  $paseoDir = Join-Path $HOME ".paseo"
+  New-Item -ItemType Directory -Force -Path $paseoDir | Out-Null
+  $cfgFile = Join-Path $paseoDir "config.json"
+  $cfgObj = @{}
+  if (Test-Path $cfgFile) {
+    try { $cfgObj = Get-Content $cfgFile -Raw | ConvertFrom-Json -AsHashtable } catch { $cfgObj = @{} }
+  }
+  if (-not $cfgObj.ContainsKey("daemon")) { $cfgObj["daemon"] = @{} }
+  $cfgObj["daemon"]["listen"] = if ($mode -eq "tailscale" -and $tsIp) { "${tsIp}:6768" } else { "127.0.0.1:6768" }
+  if (-not $cfgObj["daemon"].ContainsKey("auth")) { $cfgObj["daemon"]["auth"] = @{} }
+  if ($paseoHash -match '^\$2[aby]\$\d{2}\$[./A-Za-z0-9]{53}$') {
+    $cfgObj["daemon"]["auth"]["password"] = $paseoHash.Trim()
+  }
+  if (-not $cfgObj["daemon"].ContainsKey("relay")) { $cfgObj["daemon"]["relay"] = @{} }
+  $cfgObj["daemon"]["relay"]["enabled"] = ($mode -eq "relay")
+  $cfgObj | ConvertTo-Json -Depth 8 | Set-Content -Path $cfgFile -Encoding UTF8
+  Write-Host "  ✓ Configured ~/.paseo/config.json (string listen, bcrypt hash, mode=$mode, zero 0.0.0.0 exposure)." -ForegroundColor Green
+
+  if (Get-Command paseo -ErrorAction SilentlyContinue) {
+    & paseo daemon start
+  }
+  if ($mode -eq "tailscale") {
+    Write-Host "  📱 Mobile Pairing: Install Tailscale & Paseo on your phone -> Connect to ${tsIp}:6768 with your password." -ForegroundColor Yellow
+  } elseif ($mode -eq "relay") {
+    Write-Host "  📱 Mobile Pairing: Install Paseo on your phone -> Run 'paseo pair --relay' for QR code/link and enter your password." -ForegroundColor Yellow
+    if (Get-Command paseo -ErrorAction SilentlyContinue) { & paseo pair --relay }
+  } else {
+    Write-Host "  • Paseo listener bound strictly to loopback 127.0.0.1:6768." -ForegroundColor DarkGray
+  }
+}
+
+if ($controlPlane -eq "none") {
+  Write-Host "  • Skipped both Orca and Paseo control planes (CLI-only mode)." -ForegroundColor DarkGray
+}
+
 Set-Content -Path (Join-Path $SecretsDir "bootstrap.env") -Encoding UTF8 -Value $envLines
-
-$paseoDir = Join-Path $HOME ".paseo"
-New-Item -ItemType Directory -Force -Path $paseoDir | Out-Null
-$cfgFile = Join-Path $paseoDir "config.json"
-$cfgObj = @{}
-if (Test-Path $cfgFile) {
-  try { $cfgObj = Get-Content $cfgFile -Raw | ConvertFrom-Json -AsHashtable } catch { $cfgObj = @{} }
-}
-if (-not $cfgObj.ContainsKey("daemon")) { $cfgObj["daemon"] = @{} }
-$cfgObj["daemon"]["listen"] = if ($mode -eq "tailscale" -and $tsIp) { "${tsIp}:6768" } else { "127.0.0.1:6768" }
-if (-not $cfgObj["daemon"].ContainsKey("auth")) { $cfgObj["daemon"]["auth"] = @{} }
-if ($paseoHash -match '^\$2[aby]\$\d{2}\$[./A-Za-z0-9]{53}$') {
-  $cfgObj["daemon"]["auth"]["password"] = $paseoHash.Trim()
-}
-if (-not $cfgObj["daemon"].ContainsKey("relay")) { $cfgObj["daemon"]["relay"] = @{} }
-$cfgObj["daemon"]["relay"]["enabled"] = ($mode -eq "relay")
-$cfgObj | ConvertTo-Json -Depth 8 | Set-Content -Path $cfgFile -Encoding UTF8
-Write-Host "  ✓ Configured ~/.paseo/config.json (string listen, bcrypt hash, mode=$mode, zero 0.0.0.0 exposure)." -ForegroundColor Green
-
-if (Get-Command paseo -ErrorAction SilentlyContinue) {
-  & paseo daemon start
-}
-if ($mode -eq "tailscale") {
-  Write-Host "  📱 Mobile Pairing: Install Tailscale & Paseo on your phone -> Connect to ${tsIp}:6768 with your password." -ForegroundColor Yellow
-} else {
-  Write-Host "  📱 Mobile Pairing: Install Paseo on your phone -> Run 'paseo pair --relay' for QR code/link and enter your password." -ForegroundColor Yellow
-  if (Get-Command paseo -ErrorAction SilentlyContinue) { & paseo pair --relay }
-}
 Read-Host "  Press Enter to run Stage 6 Convergence & Outside Judge Probe" | Out-Null
 
 # ── Stage 8/8 (Stage 6): Ansible IaC Convergence, Judge Probe & Self-Ejection ─
@@ -266,9 +324,16 @@ New-Item -ItemType Directory -Force -Path $hostVarsDir | Out-Null
 Set-Content -Path (Join-Path $hostVarsDir "local-workstation.yml") -Encoding UTF8 -Value @(
   "---",
   "ops_workspace_root: `"$($WorkspaceRoot -replace '\\','/')`"",
+  "ops_control_plane_choice: `"$controlPlane`"",
+  "ops_enable_orca_desktop: $($enableOrcaDesktop.ToString().ToLowerInvariant())",
+  "ops_enable_orca_server: $($enableOrcaServer.ToString().ToLowerInvariant())",
+  "ops_enable_paseo_daemon: $($enablePaseoDaemon.ToString().ToLowerInvariant())",
   "npm_registry_url: `"$npmMirror`"",
   "pip_index_url: `"$pipMirror`"",
   "workstation_proxy_http_url: `"$proxyUrl`"",
+  "workstation_tailscale_ipv4: `"$tsIp`"",
+  "orca_bind_mode: `"loopback`"",
+  "orca_listen_port: 6867",
   "paseo_mobile_connect_mode: `"$mode`"",
   "paseo_tailscale_ipv4: `"$tsIp`"",
   "paseo_listen_port: 6768"

@@ -1,5 +1,14 @@
 ---
 # Copy to host_vars/<inventory_hostname>.yml for host-specific overrides
+ops_control_plane_choice: "orca"
+ops_enable_orca_desktop: true
+ops_enable_orca_server: true
+ops_enable_paseo_daemon: false
+
+orca_bind_mode: "loopback"
+orca_listen_port: 6867
+orca_terminal_memory_max: ""
+
 paseo_mobile_connect_mode: "tailscale"
 paseo_listen_port: 6768
 tailscale_client_port: 41641

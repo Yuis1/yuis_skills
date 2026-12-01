@@ -1,0 +1,11 @@
+---
+- name: Converge Tailscale overlay network and Orca desktop/headless server (Stage 4 & 5)
+  hosts: all
+  gather_facts: true
+  roles:
+    - role: tailscale_client
+      when: (orca_bind_mode | default('loopback')) == 'tailscale'
+    - role: orca_desktop
+      when: ops_enable_orca_desktop | default(true) | bool
+    - role: orca_server
+      when: ops_enable_orca_server | default(true) | bool

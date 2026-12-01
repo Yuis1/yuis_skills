@@ -7,6 +7,7 @@
       ansible.builtin.stat:
         path: "{{ ansible_facts.user_dir }}/.local/bin/{{ item }}"
       loop:
+        - orca-server-cli
         - paseo
         - codex
         - claude
@@ -14,6 +15,47 @@
         - browse
         - codebuddy
       register: audit_agent_bins
+
+    - name: Check Orca Desktop launcher binary (/usr/bin/orca-ide or ~/.local/bin/orca-ide)
+      ansible.builtin.stat:
+        path: "{{ item }}"
+      loop:
+        - "/usr/bin/orca-ide"
+        - "{{ ansible_facts.user_dir }}/.local/bin/orca-ide"
+      register: audit_orca_desktop_bins
+
+    - name: Check Orca headless systemd user service unit
+      ansible.builtin.stat:
+        path: "{{ ansible_facts.user_dir }}/.config/systemd/user/orca-server.service"
+      register: audit_orca_service
+
+    - name: Read Orca headless systemd user service unit when present
+      ansible.builtin.slurp:
+        src: "{{ ansible_facts.user_dir }}/.config/systemd/user/orca-server.service"
+      register: audit_orca_service_raw
+      when: audit_orca_service.stat.exists
+
+    - name: Assert Orca headless unit enforces --refuse-public, telemetry opt-out, and no 0.0.0.0 bind
+      ansible.builtin.assert:
+        that:
+          - "'--refuse-public' in orca_unit_text"
+          - "'ORCA_TELEMETRY_DISABLED=1' in orca_unit_text"
+          - "'0.0.0.0' not in orca_unit_text"
+        fail_msg: "orca-server.service must enforce --refuse-public, ORCA_TELEMETRY_DISABLED=1, and avoid 0.0.0.0"
+      vars:
+        orca_unit_text: "{{ audit_orca_service_raw.content | b64decode }}"
+      when: audit_orca_service.stat.exists
+
+    - name: Check Orca isolated headless user data directory permissions
+      ansible.builtin.stat:
+        path: "{{ orca_user_data_path | default(ansible_facts.user_dir ~ '/.local/share/orca-server') }}"
+      register: audit_orca_data_dir
+
+    - name: Assert Orca headless user data directory is mode 0700 when present
+      ansible.builtin.assert:
+        that:
+          - not audit_orca_data_dir.stat.exists or audit_orca_data_dir.stat.mode == '0700'
+        fail_msg: "Isolated Orca headless user data directory must have mode 0700"
 
     - name: Check Paseo config file permissions
       ansible.builtin.stat:

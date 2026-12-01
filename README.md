@@ -34,7 +34,7 @@ The project systematizes those lessons into two layers:
 | Organize parallel multi-Agent work and model delegation | [`agent-team`](agent-team/SKILL.md) | Coordinate two-tier domain leads, bounded task contracts, cognitive model assignments, canonical 4-state taskboards, stub-decoupled delivery, and worktree isolation |
 | Reframe and rewrite constrained prompts | [`ambitious-prompt-rewrite`](ambitious-prompt-rewrite/SKILL.md) | Elevate routine tasks across altitude, depth, and range into professional, durable directives |
 | Establish, mutate, or govern IaC control planes | [`iac-control-plane`](iac-control-plane/SKILL.md) | Scaffold infrastructure repositories, isolate multi-cloud roots, enforce playbook SSOT and execution boundaries, manage secrets, and govern human-machine co-reading documentation |
-| Initialize a multi-Agent workstation (`bootstrap-only`) | [`dev-env-bootstrap`](dev-env-bootstrap/SKILL.md) | Run a dependency-ordered bootstrap wizard (`Stage 0`–`Stage 6`) for mirrors, split-tunnel proxies, project directory contracts, Coding Agents, Tailscale/relay mobile Paseo pairing, and local Ansible IaC, then self-eject via `scripts/self-eject.sh` |
+| Initialize a multi-Agent workstation (`bootstrap-only`) | [`dev-env-bootstrap`](dev-env-bootstrap/SKILL.md) | Run a dependency-ordered bootstrap wizard (`Stage 0`–`Stage 6`) for mirrors, split-tunnel proxies, project directory contracts, Coding Agents, optional Orca (recommended) or Paseo control planes, Tailscale/relay pairing, and local Ansible IaC, then self-eject via `scripts/self-eject.sh` |
 
 Common combinations:
 
@@ -52,7 +52,7 @@ Examples:
 - “Use `safe-refactor` to divide this platform replacement into independently verifiable vertical slices.”
 - “Use `review-evidence` to freeze acceptance scope and prepare review evidence for this high-risk change.”
 
-> Detailed cognitive model assignments, Paseo orchestration rules, and worktree leases live in [`agent-team`](agent-team/SKILL.md) as the single source of truth.
+> Detailed cognitive model assignments, multi-agent orchestration rules, and worktree leases live in [`agent-team`](agent-team/SKILL.md) as the single source of truth.
 
 ## Companion User-Level `AGENTS.md`
 
@@ -71,11 +71,11 @@ Only cross-project principles and hard constraints stay in persistent context; c
 | [`emilkowalski/skills`](https://github.com/emilkowalski/skills) | `emil-design-eng`, `animate`, `review-animations` | Micro-interaction ergonomics, physical spring tuning, 150–250ms feedback latency caps, and reduced-motion compliance |
 | [`Nutlope/hallmark`](https://github.com/Nutlope/hallmark) | `hallmark` | Defensive anti-slop quality gates, 16 Floor rules, and automated `sloplint.mjs` static inspection |
 
-`agent-team` also depends on the `paseo-advisor` and `paseo-committee` capabilities provided by a Paseo environment. If you do not use Paseo, do not install `agent-team`, and remove the corresponding Skill guidance from `AGENTS.md`.
+`agent-team` supports Orca (recommended), Paseo, and native multi-agent CLIs. For single-agent workflows, omit `agent-team` and remove its guidance from `AGENTS.md`.
 
 If a Skill group is absent, the principles written directly in `AGENTS.md` remain in force, but the Agent cannot load the referenced workflow. You may also remove Skill references and tool constraints that do not apply to your environment; do not retain names that cannot be resolved or have never been installed.
 
-This is a reference configuration with a deliberate, personal workflow bias—not a universal security baseline. Review each rule before adopting the collection, especially Paseo integration, local reference paths, model selection, and reporting preferences.
+This is a reference configuration with a deliberate, personal workflow bias—not a universal security baseline. Review each rule before adopting the collection, especially runtime integration, local reference paths, model selection, and reporting preferences.
 
 ## Bilingual Maintenance
 
@@ -92,13 +92,11 @@ Neither language is a translation branch or a secondary source. If a proposed ed
 
 ## Installation
 
-[Codex](https://developers.openai.com/codex/build-skills), [Pi](https://github.com/earendil-works/pi/blob/main/packages/coding-agent/docs/skills.md), and [OpenCode](https://opencode.ai/docs/skills/) read `~/.agents/skills`; [Claude Code](https://code.claude.com/docs/en/agent-sdk/skills) reads `~/.claude/skills`.
-
-For Antigravity, Paseo uses only its built-in provider to run the default agent via `agy acp`, without `--agent`. Retiring the Pi route removes an extension dependency and avoids potential extra quota usage associated with custom agents.
+[Codex](https://developers.openai.com/codex/build-skills), [Pi](https://github.com/earendil-works/pi/blob/main/packages/coding-agent/docs/skills.md), and [OpenCode](https://opencode.ai/docs/skills/) read `~/.agents/skills`; [Claude Code](https://code.claude.com/docs/en/agent-sdk/skills) reads `~/.claude/skills`; CodeBuddy Code reads `~/.codebuddy/skills`. Under Orca, prefer worktree-local skills (`--local` via `orca.yaml`) to keep `~/.agents/skills` clean.
 
 ### New Workstation Bootstrap (Optional, One-Time)
 
-On a bare Linux or Windows machine, run [`dev-env-bootstrap`](dev-env-bootstrap/SKILL.md) directly from this repository to configure domestic mirrors, split-tunnel proxies, canonical workspace and project directory contracts, Coding Agent CLIs, Paseo daemon with mobile Tailscale/relay pairing, and a local Ansible control plane. Once `bash dev-env-bootstrap/scripts/env_doctor_probe.sh` passes, run `bash dev-env-bootstrap/scripts/self-eject.sh` so the bootstrap skill leaves zero daily context overhead.
+On a bare Linux or Windows machine, run [`dev-env-bootstrap`](dev-env-bootstrap/SKILL.md) directly from this repository to configure domestic mirrors, split-tunnel proxies, canonical workspace and project directory contracts, Coding Agent CLIs, optional Orca (recommended) and/or Paseo control planes with Tailscale/relay pairing, and a local Ansible control plane. Once `bash dev-env-bootstrap/scripts/env_doctor_probe.sh` passes, run `bash dev-env-bootstrap/scripts/self-eject.sh` so the bootstrap skill leaves zero daily context overhead.
 
 ### This Skill Collection
 

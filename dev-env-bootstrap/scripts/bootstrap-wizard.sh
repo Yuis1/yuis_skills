@@ -357,7 +357,7 @@ EOF
   # ── Stage 5/8: Core Runtimes & Coding Agent CLIs (Stage 3) ────────────────
   stage "Stage 3 · Coding Agent CLIs & Out-of-Band API Credentials"
   say "IMPORTANT: Coding Agents MUST be installed and resolvable in ~/.local/bin BEFORE"
-  say "Paseo daemon starts, so Paseo automatically discovers every provider on startup."
+  say "Orca or Paseo starts, so your chosen control plane discovers every CLI cleanly."
   ask ENABLED_AGENTS "Agents to enable (comma-separated: codex,claude,pi,antigravity,opencode,codebuddy):"
   ENABLED_AGENTS="${ENABLED_AGENTS:-codex,pi,antigravity,opencode,codebuddy}"
   write_env ENABLED_AGENTS "$ENABLED_AGENTS"
@@ -385,13 +385,21 @@ EOF
     [[ -n "${CODEBUDDY_API_KEY:-}" ]] && write_env CODEBUDDY_API_KEY "$CODEBUDDY_API_KEY"
   fi
 
-  # ── Stage 6/8: Overlay Network (Tailscale vs Official Relay) (Stage 4) ────
-  stage "Stage 4 · Mobile Connectivity Mode (Tailscale Direct vs Official Relay)"
-  say "Paseo never binds to 0.0.0.0. Choose how your mobile phone will reach Paseo:"
-  step "Path A (Recommended): Tailscale virtual mesh network (binds 127.0.0.1 + tailscale0 100.x.y.z)."
-  step "Path B (Fallback): No Tailscale; keep listener on 127.0.0.1 and use Paseo Official Relay."
-  ask MOBILE_CONNECT_MODE "Select mobile connectivity mode ('tailscale' or 'relay', default tailscale):"
+  # ── Stage 6/8: Overlay Network (Tailscale vs Loopback / Paseo Relay) (Stage 4)
+  stage "Stage 4 · Overlay Network & Remote Access Mode (Tailscale Direct vs Loopback / Relay)"
+  say "Agent control planes never bind to 0.0.0.0. Choose network binding mode:"
+  step "Path A (Recommended for remote/mobile access): Tailscale mesh (binds 127.0.0.1 or tailscale0 100.x.y.z)."
+  step "Local-only loopback (ideal for Orca Desktop/CLI on one workstation): keep listeners on 127.0.0.1."
+  step "Path B (Paseo fallback): No Tailscale; keep listener on 127.0.0.1 and enable Paseo Official Relay."
+  ask MOBILE_CONNECT_MODE "Select connectivity mode ('tailscale', 'loopback', or 'relay', default tailscale):"
   MOBILE_CONNECT_MODE="${MOBILE_CONNECT_MODE:-tailscale}"
+  case "$MOBILE_CONNECT_MODE" in
+    tailscale|loopback|relay) ;;
+    *)
+      warn "Unrecognized mode '${MOBILE_CONNECT_MODE}'; defaulting to 'tailscale'."
+      MOBILE_CONNECT_MODE="tailscale"
+      ;;
+  esac
   write_env MOBILE_CONNECT_MODE "$MOBILE_CONNECT_MODE"
 
   TAILSCALE_IPV4=""
@@ -404,43 +412,171 @@ EOF
     TAILSCALE_IPV4="$(tailscale ip -4 2>/dev/null | head -n1 | tr -d '[:space:]' || true)"
     if [[ -z "$TAILSCALE_IPV4" ]]; then
       warn "tailscale0 has no IPv4 yet. Run 'sudo tailscale up' or enter the expected 100.x.y.z IP."
-      ask TAILSCALE_IPV4 "Tailscale IPv4 address (leave blank to fall back to 'relay' mode):"
+      ask TAILSCALE_IPV4 "Tailscale IPv4 address (leave blank to fall back to 'loopback' mode):"
     fi
     if [[ "$TAILSCALE_IPV4" =~ ^100\.(6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])\.[0-9]{1,3}\.[0-9]{1,3}$ ]]; then
       write_env TAILSCALE_IPV4 "$TAILSCALE_IPV4"
       note "Validated Tailscale CGNAT IPv4: ${TAILSCALE_IPV4}"
     else
-      warn "No valid Tailscale CGNAT IPv4 (100.64.0.0/10) available; falling back to Official Relay mode for safety."
+      warn "No valid Tailscale CGNAT IPv4 (100.64.0.0/10) available; falling back to loopback-only mode for safety."
       TAILSCALE_IPV4=""
-      MOBILE_CONNECT_MODE="relay"
-      write_env MOBILE_CONNECT_MODE "relay"
+      MOBILE_CONNECT_MODE="loopback"
+      write_env MOBILE_CONNECT_MODE "loopback"
     fi
+  else
+    write_env TAILSCALE_IPV4 ""
   fi
 
-  # ── Stage 7/8: Paseo Daemon, Strong Password & Mobile Pairing (Stage 5) ───
-  stage "Stage 5 · Paseo Daemon, Connection Password, systemd Service & Mobile Pairing"
-  say "Now that Coding Agents and network bindings are ready, we configure Paseo."
-  if command -v npm >/dev/null 2>&1 && ! command -v "${HOME}/.local/bin/paseo" >/dev/null 2>&1; then
-    if confirm "Install Paseo CLI (@getpaseo/cli) into ~/.local/bin now?"; then
-      npm install -g --prefix "${HOME}/.local" --ignore-scripts @getpaseo/cli || warn "Paseo CLI install skipped"
-    fi
-  fi
+  # ── Stage 7/8: Optional Control Plane (Orca Recommended, Paseo Optional) (Stage 5)
+  stage "Stage 5 · Optional Agent Control Plane (Orca Recommended, Paseo Optional)"
+  say "Both Orca and Paseo are optional. Choose how you want to supervise agents:"
+  step "orca  [Recommended]: Local-first Orca Desktop (orca-ide) + optional headless orca-server (port 6867, zero cloud login by default)."
+  step "paseo [Optional]:    Paseo background daemon (@getpaseo/cli, port 6768, bcrypt password + mobile pairing)."
+  step "both  [Dual-Plane]:  Run Orca (6867) and Paseo (6768) side by side with isolated ports and user-data dirs."
+  step "none  [CLI-Only]:    Skip both control planes and drive Coding Agent CLIs directly."
+  ask CONTROL_PLANE_CHOICE "Choose agent control plane ('orca' [recommended], 'paseo', 'both', or 'none', default orca):"
+  CONTROL_PLANE_CHOICE="${CONTROL_PLANE_CHOICE:-orca}"
+  case "$CONTROL_PLANE_CHOICE" in
+    orca|paseo|both|none) ;;
+    *)
+      warn "Unrecognized choice '${CONTROL_PLANE_CHOICE}'; defaulting to 'orca'."
+      CONTROL_PLANE_CHOICE="orca"
+      ;;
+  esac
+  write_env CONTROL_PLANE_CHOICE "$CONTROL_PLANE_CHOICE"
 
-  ask PASEO_LISTEN_PORT "Paseo daemon port (default 6768):"
+  ENABLE_ORCA_DESKTOP="false"
+  ENABLE_ORCA_SERVER="false"
+  ENABLE_PASEO_DAEMON="false"
+  ORCA_COMPONENTS="none"
+  ORCA_BIND_MODE="loopback"
+  ORCA_LISTEN_PORT="${ORCA_LISTEN_PORT:-6867}"
+  ORCA_USER_DATA_PATH="${HOME}/.local/share/orca-server"
   PASEO_LISTEN_PORT="${PASEO_LISTEN_PORT:-6768}"
-  write_env PASEO_LISTEN_PORT "$PASEO_LISTEN_PORT"
 
-  say "Set a strong connection password for Paseo (hashed with bcrypt cost 12, never stored in plaintext):"
-  PASEO_AUTH_PASSWORD=""
-  while [[ -z "$PASEO_AUTH_PASSWORD" ]]; do
-    ask_secret PASEO_AUTH_PASSWORD "Enter Paseo connection password (hidden, non-empty required):"
-    [[ -z "$PASEO_AUTH_PASSWORD" ]] && warn "Paseo connection password cannot be empty."
-  done
+  if [[ "$CONTROL_PLANE_CHOICE" == "orca" || "$CONTROL_PLANE_CHOICE" == "both" ]]; then
+    local default_orca_comp="both"
+    [[ "$(uname -s)" != "Linux" ]] && default_orca_comp="desktop"
+    ask ORCA_COMPONENTS "Orca components ('both' desktop + headless server, 'desktop', or 'server', default ${default_orca_comp}):"
+    ORCA_COMPONENTS="${ORCA_COMPONENTS:-$default_orca_comp}"
+    case "$ORCA_COMPONENTS" in
+      both|desktop|server) ;;
+      *)
+        warn "Unrecognized Orca components '${ORCA_COMPONENTS}'; defaulting to '${default_orca_comp}'."
+        ORCA_COMPONENTS="$default_orca_comp"
+        ;;
+    esac
+    write_env ORCA_COMPONENTS "$ORCA_COMPONENTS"
 
-  mkdir -p "${HOME}/.paseo"
-  chmod 700 "${HOME}/.paseo" 2>/dev/null || true
-  PASEO_AUTH_PASSWORD_HASH="$(
-    PASEO_RAW_PASS="$PASEO_AUTH_PASSWORD" python3 - "$HOME/.paseo/config.json" "$MOBILE_CONNECT_MODE" "$TAILSCALE_IPV4" "$PASEO_LISTEN_PORT" <<'PY'
+    [[ "$ORCA_COMPONENTS" == "desktop" || "$ORCA_COMPONENTS" == "both" ]] && ENABLE_ORCA_DESKTOP="true"
+    [[ "$ORCA_COMPONENTS" == "server"  || "$ORCA_COMPONENTS" == "both" ]] && ENABLE_ORCA_SERVER="true"
+
+    ask ORCA_LISTEN_PORT "Orca headless server port (default 6867):"
+    ORCA_LISTEN_PORT="${ORCA_LISTEN_PORT:-6867}"
+    write_env ORCA_LISTEN_PORT "$ORCA_LISTEN_PORT"
+
+    mkdir -p "$ORCA_USER_DATA_PATH"
+    chmod 700 "$ORCA_USER_DATA_PATH" 2>/dev/null || true
+    write_env ORCA_USER_DATA_PATH "$ORCA_USER_DATA_PATH"
+
+    if [[ "$MOBILE_CONNECT_MODE" == "tailscale" && -n "$TAILSCALE_IPV4" ]]; then
+      ask ORCA_BIND_MODE "Orca headless bind scope ('loopback' [127.0.0.1] or 'tailscale' [${TAILSCALE_IPV4}], default loopback):"
+      ORCA_BIND_MODE="${ORCA_BIND_MODE:-loopback}"
+      [[ "$ORCA_BIND_MODE" != "tailscale" ]] && ORCA_BIND_MODE="loopback"
+    else
+      ORCA_BIND_MODE="loopback"
+    fi
+    write_env ORCA_BIND_MODE "$ORCA_BIND_MODE"
+
+    export ORCA_TELEMETRY_DISABLED=1
+    export DO_NOT_TRACK=1
+    if [[ "$(uname -s)" == "Linux" ]]; then
+      mkdir -p "${HOME}/.config/environment.d"
+      cat > "${HOME}/.config/environment.d/90-orca-privacy.conf" <<'EOF'
+ORCA_TELEMETRY_DISABLED=1
+DO_NOT_TRACK=1
+EOF
+      note "Configured ~/.config/environment.d/90-orca-privacy.conf (ORCA_TELEMETRY_DISABLED=1, DO_NOT_TRACK=1)."
+    fi
+
+    say "Orca Hardening & Zero-Cloud Defaults:"
+    step "Zero-cloud default: keep 'orca auth status' signed out; rely on local 'gh'/'glab' CLIs (add internal Git domains to NO_PROXY)."
+    step "Linux binary guardrail: NEVER overwrite /usr/bin/orca (GNOME screen reader). Desktop installs as 'orca-ide'; headless server wraps the standalone archive at ~/.local/bin/orca-server-cli."
+    step "Data isolation: Desktop uses ~/.config/orca while headless server uses ORCA_USER_DATA_PATH=${ORCA_USER_DATA_PATH} (KillMode=process), so closing Desktop never stops running agents."
+    step "Worktree-local agent skills (optional): see ${WORKSPACE_ROOT}/ops/templates/orca/orca.yaml.example to keep '--local' skills isolated per worktree instead of polluting ~/.agents/skills."
+
+    if [[ "$ENABLE_ORCA_DESKTOP" == "true" ]]; then
+      if command -v orca-ide >/dev/null 2>&1 || [[ -d "/Applications/Orca.app" ]]; then
+        note "Orca Desktop detected."
+      else
+        warn "Orca Desktop (orca-ide / Orca.app) not detected yet."
+        step "Install official Orca Desktop from https://github.com/stablyai/orca/releases"
+        SKIPPED+=("Install Orca Desktop from https://github.com/stablyai/orca/releases (verify 'orca auth status' stays Not signed in).")
+      fi
+    fi
+
+    if [[ "$ENABLE_ORCA_SERVER" == "true" && "$(uname -s)" == "Linux" ]]; then
+      ORCA_BIND_IP="127.0.0.1"
+      [[ "$ORCA_BIND_MODE" == "tailscale" && -n "$TAILSCALE_IPV4" ]] && ORCA_BIND_IP="$TAILSCALE_IPV4"
+      ORCA_SERVER_BIN="$(command -v orca-server-cli || echo "${HOME}/.local/bin/orca-server-cli")"
+
+      mkdir -p "${HOME}/.config/systemd/user"
+      cat > "${HOME}/.config/systemd/user/orca-server.service" <<EOF
+[Unit]
+Description=Orca Headless Server (Isolated User Data, Private Bind)
+After=network-online.target
+
+[Service]
+Type=simple
+KillMode=process
+Environment="PATH=${HOME}/.local/bin:/usr/local/bin:/usr/bin:/bin"
+Environment="ORCA_USER_DATA_PATH=${ORCA_USER_DATA_PATH}"
+Environment="ORCA_TELEMETRY_DISABLED=1"
+Environment="DO_NOT_TRACK=1"
+ExecStart=${ORCA_SERVER_BIN} serve --supervise --no-pairing --bind ${ORCA_BIND_IP} --pairing-address ${ORCA_BIND_IP} --port ${ORCA_LISTEN_PORT} --refuse-public
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=default.target
+EOF
+      note "Generated ~/.config/systemd/user/orca-server.service (bind=${ORCA_BIND_IP}:${ORCA_LISTEN_PORT}, --no-pairing --refuse-public)."
+      if [[ -x "$ORCA_SERVER_BIN" ]] && command -v systemctl >/dev/null 2>&1; then
+        if confirm "Reload and start systemd user service (orca-server.service) now?"; then
+          systemctl --user daemon-reload && systemctl --user enable --now orca-server.service || warn "systemctl --user orca-server start skipped"
+        fi
+      else
+        warn "orca-server-cli is not installed yet at ${ORCA_SERVER_BIN}."
+        step "Download the standalone orca-server archive from https://github.com/stablyai/orca/releases, link wrapper to ~/.local/bin/orca-server-cli, then run: systemctl --user daemon-reload && systemctl --user enable --now orca-server.service"
+        SKIPPED+=("Install standalone orca-server -> ~/.local/bin/orca-server-cli, then enable orca-server.service.")
+      fi
+    fi
+  fi
+
+  if [[ "$CONTROL_PLANE_CHOICE" == "paseo" || "$CONTROL_PLANE_CHOICE" == "both" ]]; then
+    ENABLE_PASEO_DAEMON="true"
+    say "Configuring optional Paseo daemon side-by-side security & mobile pairing:"
+    if command -v npm >/dev/null 2>&1 && ! command -v "${HOME}/.local/bin/paseo" >/dev/null 2>&1; then
+      if confirm "Install Paseo CLI (@getpaseo/cli) into ~/.local/bin now?"; then
+        npm install -g --prefix "${HOME}/.local" --ignore-scripts @getpaseo/cli || warn "Paseo CLI install skipped"
+      fi
+    fi
+
+    ask PASEO_LISTEN_PORT "Paseo daemon port (default 6768):"
+    PASEO_LISTEN_PORT="${PASEO_LISTEN_PORT:-6768}"
+    write_env PASEO_LISTEN_PORT "$PASEO_LISTEN_PORT"
+
+    say "Set a strong connection password for Paseo (hashed with bcrypt cost 12, never stored in plaintext):"
+    PASEO_AUTH_PASSWORD=""
+    while [[ -z "$PASEO_AUTH_PASSWORD" ]]; do
+      ask_secret PASEO_AUTH_PASSWORD "Enter Paseo connection password (hidden, non-empty required):"
+      [[ -z "$PASEO_AUTH_PASSWORD" ]] && warn "Paseo connection password cannot be empty."
+    done
+
+    mkdir -p "${HOME}/.paseo"
+    chmod 700 "${HOME}/.paseo" 2>/dev/null || true
+    PASEO_AUTH_PASSWORD_HASH="$(
+      PASEO_RAW_PASS="$PASEO_AUTH_PASSWORD" python3 - "$HOME/.paseo/config.json" "$MOBILE_CONNECT_MODE" "$TAILSCALE_IPV4" "$PASEO_LISTEN_PORT" <<'PY'
 import json
 import os
 import re
@@ -496,14 +632,14 @@ cfg_path.write_text(json.dumps(cfg, ensure_ascii=False, indent=2) + "\n", encodi
 os.chmod(cfg_path, 0o600)
 print(hashed)
 PY
-  )"
-  unset PASEO_AUTH_PASSWORD
-  write_env PASEO_AUTH_PASSWORD_HASH "$PASEO_AUTH_PASSWORD_HASH"
-  note "Wrote 0600 ~/.paseo/config.json (string listen, bcrypt cost-12 hash, mode=${MOBILE_CONNECT_MODE})."
+    )"
+    unset PASEO_AUTH_PASSWORD
+    write_env PASEO_AUTH_PASSWORD_HASH "$PASEO_AUTH_PASSWORD_HASH"
+    note "Wrote 0600 ~/.paseo/config.json (string listen, bcrypt cost-12 hash, mode=${MOBILE_CONNECT_MODE})."
 
-  if [[ "$(uname -s)" == "Linux" ]]; then
-    mkdir -p "${HOME}/.config/systemd/user"
-    cat > "${HOME}/.config/systemd/user/paseo.service" <<EOF
+    if [[ "$(uname -s)" == "Linux" ]]; then
+      mkdir -p "${HOME}/.config/systemd/user"
+      cat > "${HOME}/.config/systemd/user/paseo.service" <<EOF
 [Unit]
 Description=Paseo Multi-Agent Orchestration Daemon
 After=network-online.target
@@ -518,27 +654,34 @@ RestartSec=3
 [Install]
 WantedBy=default.target
 EOF
-    note "Generated ~/.config/systemd/user/paseo.service (ExecStart=paseo daemon run)."
-    if command -v systemctl >/dev/null 2>&1 && confirm "Reload and start systemd user service (paseo.service) now?"; then
-      systemctl --user daemon-reload && systemctl --user enable --now paseo.service || warn "systemctl --user paseo start skipped"
+      note "Generated ~/.config/systemd/user/paseo.service (ExecStart=paseo daemon run)."
+      if command -v systemctl >/dev/null 2>&1 && confirm "Reload and start systemd user service (paseo.service) now?"; then
+        systemctl --user daemon-reload && systemctl --user enable --now paseo.service || warn "systemctl --user paseo start skipped"
+      fi
     fi
+
+    say "Mobile Phone Setup Instructions (iOS / Android):"
+    if [[ "$MOBILE_CONNECT_MODE" == "tailscale" ]]; then
+      step "1. Install Tailscale on your phone and sign in to the same Tailnet."
+      step "2. Install the Paseo mobile app."
+      step "3. In Paseo mobile app, add host: ${TAILSCALE_IPV4}:${PASEO_LISTEN_PORT}"
+      step "4. Enter the Paseo connection password you just configured."
+    elif [[ "$MOBILE_CONNECT_MODE" == "relay" ]]; then
+      step "1. Install the Paseo mobile app on your phone."
+      step "2. Run 'paseo pair --relay' in a terminal to display the Official Relay pairing QR code and URL."
+      step "3. Scan the QR code or open the pairing URL in the Paseo mobile app and enter your password."
+      if command -v paseo >/dev/null 2>&1 && confirm "Run 'paseo pair --relay' now to display the pairing link/QR code?"; then
+        paseo pair --relay || warn "paseo pair --relay exited non-zero"
+      fi
+    else
+      step "Paseo listener bound strictly to loopback 127.0.0.1:${PASEO_LISTEN_PORT} (local desktop/CLI mode)."
+    fi
+    pause "Press Enter once you have reviewed or completed Paseo setup..."
   fi
 
-  say "Mobile Phone Setup Instructions (iOS / Android):"
-  if [[ "$MOBILE_CONNECT_MODE" == "tailscale" ]]; then
-    step "1. Install Tailscale on your phone and sign in to the same Tailnet."
-    step "2. Install the Paseo mobile app."
-    step "3. In Paseo mobile app, add host: ${TAILSCALE_IPV4}:${PASEO_LISTEN_PORT}"
-    step "4. Enter the Paseo connection password you just configured."
-  else
-    step "1. Install the Paseo mobile app on your phone."
-    step "2. Run 'paseo pair --relay' in a terminal to display the Official Relay pairing QR code and URL."
-    step "3. Scan the QR code or open the pairing URL in the Paseo mobile app and enter your password."
-    if command -v paseo >/dev/null 2>&1 && confirm "Run 'paseo pair --relay' now to display the pairing link/QR code?"; then
-      paseo pair --relay || warn "paseo pair --relay exited non-zero"
-    fi
+  if [[ "$CONTROL_PLANE_CHOICE" == "none" ]]; then
+    note "Skipped both Orca and Paseo control planes (CLI-only workstation mode)."
   fi
-  pause "Press Enter once you have reviewed or completed mobile pairing..."
 
   # ── Stage 8/8: Ansible IaC Convergence, Outside Judge & Self-Ejection (Stage 6)
   stage "Stage 6 · Ansible IaC Convergence, Outside Judge Probe & Self-Ejection"
@@ -547,10 +690,18 @@ EOF
 ---
 # Converged workstation state generated by dev-env-bootstrap
 ops_workspace_root: "${WORKSPACE_ROOT}"
+ops_control_plane_choice: "${CONTROL_PLANE_CHOICE}"
+ops_enable_orca_desktop: ${ENABLE_ORCA_DESKTOP}
+ops_enable_orca_server: ${ENABLE_ORCA_SERVER}
+ops_enable_paseo_daemon: ${ENABLE_PASEO_DAEMON}
 npm_registry_url: "${NPM_REGISTRY_URL}"
 pip_index_url: "${PIP_INDEX_URL}"
 goproxy_url: "${GOPROXY_URL}"
 workstation_proxy_http_url: "${PROXY_HTTP_URL}"
+workstation_tailscale_ipv4: "${TAILSCALE_IPV4}"
+orca_bind_mode: "${ORCA_BIND_MODE}"
+orca_listen_port: ${ORCA_LISTEN_PORT}
+orca_user_data_path: "${ORCA_USER_DATA_PATH}"
 paseo_mobile_connect_mode: "${MOBILE_CONNECT_MODE}"
 paseo_tailscale_ipv4: "${TAILSCALE_IPV4}"
 paseo_listen_port: ${PASEO_LISTEN_PORT}

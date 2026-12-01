@@ -1,0 +1,37 @@
+---
+- name: Ensure ~/.config/environment.d exists for Orca privacy defaults on Linux
+  ansible.builtin.file:
+    path: "{{ ansible_facts.user_dir }}/.config/environment.d"
+    state: directory
+    mode: "0755"
+  when: ansible_facts.system | default('Linux') == 'Linux'
+
+- name: Configure telemetry opt-out environment variables for Orca Desktop
+  ansible.builtin.copy:
+    dest: "{{ ansible_facts.user_dir }}/.config/environment.d/90-orca-privacy.conf"
+    mode: "0644"
+    content: |
+      ORCA_TELEMETRY_DISABLED=1
+      DO_NOT_TRACK=1
+  when: ansible_facts.system | default('Linux') == 'Linux'
+
+- name: Probe whether orca-ide desktop launcher is installed (never replace /usr/bin/orca)
+  ansible.builtin.command:
+    argv:
+      - sh
+      - -c
+      - "command -v orca-ide"
+  register: orca_ide_probe
+  changed_when: false
+  failed_when: false
+  when: ansible_facts.system | default('Linux') == 'Linux'
+
+- name: Emit installation notice if orca-ide is not installed yet
+  ansible.builtin.debug:
+    msg: >-
+      orca-ide was not found on PATH. Install the official Orca Desktop package
+      (https://github.com/stablyai/orca/releases) which provides orca-ide on Linux,
+      and never overwrite /usr/bin/orca (GNOME screen reader).
+  when:
+    - ansible_facts.system | default('Linux') == 'Linux'
+    - (orca_ide_probe.rc | default(1)) != 0

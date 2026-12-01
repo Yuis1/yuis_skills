@@ -9,6 +9,7 @@
   changed_when: false
   failed_when: false
 
-- name: Record resolved Tailscale IPv4 fact for Paseo listener binding
+- name: Record resolved Tailscale IPv4 fact for Orca/Paseo listener binding
   ansible.builtin.set_fact:
+    workstation_tailscale_ipv4: "{{ (tailscale_ipv4_probe.stdout_lines | default(['']) | first) | trim }}"
     paseo_tailscale_ipv4: "{{ (tailscale_ipv4_probe.stdout_lines | default(['']) | first) | trim }}"

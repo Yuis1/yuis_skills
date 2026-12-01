@@ -34,7 +34,7 @@
 | 组织多 Agent 并行工作与模型认知委派 | [`agent-team`](agent-team/SKILL.zh-CN.md) | 组织二级总控与领域领队，管理任务契约、模型认知委派矩阵、极简 4 态看板、重型依赖桩化解耦与工作树隔离 |
 | 重构并重写受限的提示词 | [`ambitious-prompt-rewrite`](ambitious-prompt-rewrite/SKILL.zh-CN.md) | 在高度、深度与广度上将平庸任务升维为专业级自闭环指令 |
 | 建立、变更或治理 IaC 控制面 | [`iac-control-plane`](iac-control-plane/SKILL.zh-CN.md) | 脚手架基础设施仓库、隔离多云根模块、强制剧本 SSOT 与执行边界、隔离机密并治理人机共读运维文档 |
-| 初始化多 Agent 编程工作站（`bootstrap-only`） | [`dev-env-bootstrap`](dev-env-bootstrap/SKILL.zh-CN.md) | 按因果依赖次序（`Stage 0`–`Stage 6`）完成国内镜像、代理分流、项目目录契约、Coding Agents、手机端 Tailscale/官方中继 Paseo 配对与本地 Ansible IaC 收敛，验收后通过 `scripts/self-eject.sh` 自动卸载出日常目录 |
+| 初始化多 Agent 编程工作站（`bootstrap-only`） | [`dev-env-bootstrap`](dev-env-bootstrap/SKILL.zh-CN.md) | 按因果依赖次序（`Stage 0`–`Stage 6`）完成国内镜像、代理分流、项目目录契约、Coding Agents、可选 Orca（优先推荐）或 Paseo 控制面、Tailscale/中继配对与本地 Ansible IaC 收敛，验收后通过 `scripts/self-eject.sh` 自动卸载出日常目录 |
 
 常见组合：
 
@@ -52,7 +52,7 @@
 - “使用 `safe-refactor` 把这次平台替换拆成可独立验证的纵向切片。”
 - “使用 `review-evidence` 为这个高风险变更冻结验收范围并准备复审证据。”
 
-> 模型认知分工矩阵、Paseo 编排纪律与工作树租约规则统一以 [`agent-team`](agent-team/SKILL.zh-CN.md) 为单一事实源（SSOT）。
+> 模型认知分工矩阵、多智能体编排纪律与工作树租约规则统一以 [`agent-team`](agent-team/SKILL.zh-CN.md) 为单一事实源（SSOT）。
 
 ## 配套的用户级 `AGENTS.md`
 
@@ -71,11 +71,11 @@
 | [`emilkowalski/skills`](https://github.com/emilkowalski/skills) | `emil-design-eng`、`animate`、`review-animations` | 微观人机工效学、物理弹簧阻尼比调优、150~250ms 交互时延硬顶与无障碍减弱动效 |
 | [`Nutlope/hallmark`](https://github.com/Nutlope/hallmark) | `hallmark` | 防御型反油腻质量守门员、16 条不可让步 Floor 硬门禁与 `sloplint.mjs` 静态机检 |
 
-`agent-team` 还依赖 Paseo 环境提供的 `paseo-advisor` 和 `paseo-committee`。不使用 Paseo 时，不要安装 `agent-team`，并删除 `AGENTS.md` 中对应的技能指引。
+`agent-team` 同时支持 Orca（推荐）、Paseo 与原生多智能体 CLI。仅做单智能体开发时，可跳过 `agent-team` 并移除 `AGENTS.md` 中的对应指引。
 
 若缺少某组技能，`AGENTS.md` 中直接写出的原则仍然有效，但 Agent 无法按指引加载对应工作流。也可以删除不适用于自己环境的技能引用和工具约束；不要保留无法解析或从未安装的名字。
 
-这是一份有明确个人工作流取向的参考配置，不是通用安全基线。使用前应逐条审核，特别是 Paseo、本地参考路径、模型选择和汇报偏好。
+这是一份有明确个人工作流取向的参考配置，不是通用安全基线。使用前应逐条审核，特别是编排运行时、本地参考路径、模型选择和汇报偏好。
 
 ## 双语维护
 
@@ -92,13 +92,11 @@
 
 ## 安装
 
-[Codex](https://developers.openai.com/codex/build-skills)、[Pi](https://github.com/earendil-works/pi/blob/main/packages/coding-agent/docs/skills.md) 和 [OpenCode](https://opencode.ai/docs/skills/) 读取 `~/.agents/skills`；[Claude Code](https://code.claude.com/docs/en/agent-sdk/skills) 读取 `~/.claude/skills`。
-
-Paseo 调用 Antigravity 时仅使用内置提供方，通过 `agy acp` 启动默认 Agent，不传 `--agent`。弃用 Pi 中转是为了减少一层扩展依赖，并避免自定义 Agent 可能带来的额外配额消耗。
+[Codex](https://developers.openai.com/codex/build-skills)、[Pi](https://github.com/earendil-works/pi/blob/main/packages/coding-agent/docs/skills.md) 和 [OpenCode](https://opencode.ai/docs/skills/) 读取 `~/.agents/skills`；[Claude Code](https://code.claude.com/docs/en/agent-sdk/skills) 读取 `~/.claude/skills`；CodeBuddy Code 读取 `~/.codebuddy/skills`。使用 Orca 时，建议通过 `orca.yaml` 使用工作树本地技能（`--local`）以保持 `~/.agents/skills` 干净。
 
 ### 新工作站一次性环境自举（可选）
 
-在裸 Linux 或 Windows 机器上，可直接从本仓库运行 [`dev-env-bootstrap`](dev-env-bootstrap/SKILL.zh-CN.md)，按依赖次序完成国内镜像、科学分流代理、规范化工作区与项目目录契约、Coding Agent CLIs、Paseo 守护进程及手机端 Tailscale/中继配对与本地 Ansible 控制面初始化。当 `bash dev-env-bootstrap/scripts/env_doctor_probe.sh` 验收通过后，执行 `bash dev-env-bootstrap/scripts/self-eject.sh` 自卸载，确保日常会话零额外上下文开销。
+在裸 Linux 或 Windows 机器上，可直接从本仓库运行 [`dev-env-bootstrap`](dev-env-bootstrap/SKILL.zh-CN.md)，按依赖次序完成国内镜像、科学分流代理、规范化工作区与项目目录契约、Coding Agent CLIs、可选 Orca（优先推荐）与/或 Paseo 控制面及 Tailscale/中继配对与本地 Ansible 控制面初始化。当 `bash dev-env-bootstrap/scripts/env_doctor_probe.sh` 验收通过后，执行 `bash dev-env-bootstrap/scripts/self-eject.sh` 自卸载，确保日常会话零额外上下文开销。
 
 ### 本技能组
 
