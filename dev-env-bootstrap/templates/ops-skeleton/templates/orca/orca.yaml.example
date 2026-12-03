@@ -1,23 +1,41 @@
 # Copy to <PROJECT_ROOT>/orca.yaml when you want Orca to manage worktree setup/archive hooks.
-# Keeps Orca bundled agent skills scoped per linked worktree (--local) without polluting ~/.agents/skills.
+# Global curated Orca skills (orca-cli, orca-computer-use, orchestration, orca-emulator,
+# orca-emulator-android) are installed once at the user level rather than per worktree.
 
-setup: |
-  set -euo pipefail
-  GIT_DIR="$(git rev-parse --git-dir 2>/dev/null || true)"
-  GIT_COMMON_DIR="$(git rev-parse --git-common-dir 2>/dev/null || true)"
-  # Only inject worktree-local Orca skills inside linked worktrees (never primary checkouts).
-  if [ -n "$GIT_DIR" ] && [ -n "$GIT_COMMON_DIR" ] && [ "$GIT_DIR" != "$GIT_COMMON_DIR" ]; then
-    ORCA_BIN="$(command -v orca-ide || command -v orca-server-cli || true)"
-    if [ -n "$ORCA_BIN" ]; then
-      "$ORCA_BIN" skills install --all --local --json >/dev/null 2>&1 || true
-      EXCLUDE_FILE="$(git rev-parse --git-path info/exclude)"
-      if [ -f "$EXCLUDE_FILE" ] || mkdir -p "$(dirname "$EXCLUDE_FILE")"; then
-        grep -qxF '.agents/skills/' "$EXCLUDE_FILE" 2>/dev/null || printf '\n.agents/skills/\n' >> "$EXCLUDE_FILE"
+worktree:
+  sharedDirectories:
+    - .cache
+
+scripts:
+  setup: |
+    set -eu
+    root=$(pwd -P)
+    slug=$(printf '%s:%s' "$(id -u)" "$root" | sha256sum | cut -c1-20)
+    export COMPOSE_PROJECT_NAME="wt-$slug"
+    export TMPDIR="/tmp/wt-$slug"
+    mkdir -m 0700 -p "$TMPDIR"
+    printf 'export COMPOSE_PROJECT_NAME=%s\nexport TMPDIR=%s\n' "$COMPOSE_PROJECT_NAME" "$TMPDIR" > "$TMPDIR/compose.env"
+    printf 'Worktree ready. For Compose: source %s/compose.env\n' "$TMPDIR"
+
+  archive: |
+    set -eu
+    root=$(pwd -P)
+    slug=$(printf '%s:%s' "$(id -u)" "$root" | sha256sum | cut -c1-20)
+    tmp="/tmp/wt-$slug"
+    if command -v docker >/dev/null 2>&1; then
+      ids=$(docker ps -aq --filter "label=com.docker.compose.project=wt-$slug")
+      for id in $ids; do docker rm -f -- "$id"; done
+    fi
+    if [ -d "$tmp" ]; then
+      if command -v trash-put >/dev/null 2>&1; then
+        trash-put -- "$tmp"
+      else
+        rm -rf -- "$tmp"
       fi
     fi
-  fi
 
-archive: |
-  set -euo pipefail
-  # Optional: clean transient local skill links before Orca deletes a linked worktree.
-  true
+setupAgentStartupPolicy: wait-for-setup
+defaultTabs:
+  - title: Agent
+  - title: Git status
+    command: git status --short

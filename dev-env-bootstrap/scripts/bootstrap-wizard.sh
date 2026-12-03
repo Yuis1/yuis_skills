@@ -503,7 +503,8 @@ EOF
     step "Zero-cloud default: keep 'orca auth status' signed out; rely on local 'gh'/'glab' CLIs (add internal Git domains to NO_PROXY)."
     step "Linux binary guardrail: NEVER overwrite /usr/bin/orca (GNOME screen reader). Desktop installs as 'orca-ide'; headless server wraps the standalone archive at ~/.local/bin/orca-server-cli."
     step "Data isolation: Desktop uses ~/.config/orca while headless server uses ORCA_USER_DATA_PATH=${ORCA_USER_DATA_PATH} (KillMode=process), so closing Desktop never stops running agents."
-    step "Worktree-local agent skills (optional): see ${WORKSPACE_ROOT}/ops/templates/orca/orca.yaml.example to keep '--local' skills isolated per worktree instead of polluting ~/.agents/skills."
+    step "Curated global skills (official triggers unchanged; built-in browser needs no separate install): install orca-cli, orca-computer-use, orchestration, orca-emulator, and orca-emulator-android globally."
+    step "Optional per-worktree hooks: see ${WORKSPACE_ROOT}/ops/templates/orca/orca.yaml.example for setup/archive templates."
 
     if [[ "$ENABLE_ORCA_DESKTOP" == "true" ]]; then
       if command -v orca-ide >/dev/null 2>&1 || [[ -d "/Applications/Orca.app" ]]; then
@@ -550,6 +551,21 @@ EOF
         step "Download the standalone orca-server archive from https://github.com/stablyai/orca/releases, link wrapper to ~/.local/bin/orca-server-cli, then run: systemctl --user daemon-reload && systemctl --user enable --now orca-server.service"
         SKIPPED+=("Install standalone orca-server -> ~/.local/bin/orca-server-cli, then enable orca-server.service.")
       fi
+    fi
+
+    ORCA_SKILL_BIN="$(command -v orca-ide || command -v orca-server-cli || true)"
+    if [[ -n "$ORCA_SKILL_BIN" ]] && [[ -x "$ORCA_SKILL_BIN" ]]; then
+      if confirm "Install the 5 curated official Orca skills globally (unmodified triggers)?"; then
+        "$ORCA_SKILL_BIN" skills install \
+          --skill=orca-cli \
+          --skill=orca-computer-use \
+          --skill=orchestration \
+          --skill=orca-emulator \
+          --skill=orca-emulator-android \
+          --json >/dev/null && note "Installed curated 5 official Orca skills globally." || warn "Curated Orca skills install returned non-zero."
+      fi
+    else
+      SKIPPED+=("After installing Orca, run: orca-ide skills install --skill=orca-cli --skill=orca-computer-use --skill=orchestration --skill=orca-emulator --skill=orca-emulator-android")
     fi
   fi
 

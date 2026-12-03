@@ -70,3 +70,43 @@
       [Install]
       WantedBy=default.target
   when: ansible_facts.system | default('Linux') == 'Linux'
+
+- name: Check whether orca-server-cli is present for curated global skill installation
+  tags: [orca_skills]
+  ansible.builtin.stat:
+    path: "{{ orca_server_cli_path }}"
+  register: orca_server_cli_stat
+  when: orca_install_global_skills | default(true) | bool
+
+- name: Manage curated global Orca skills via headless CLI when present
+  tags: [orca_skills]
+  when:
+    - orca_install_global_skills | default(true) | bool
+    - (orca_global_skills | default([]) | length) > 0
+    - orca_server_cli_stat.stat.exists | default(false)
+    - orca_server_cli_stat.stat.executable | default(false)
+  block:
+    - name: Plan global curated Orca skill installation
+      ansible.builtin.command:
+        argv: "{{ [orca_server_cli_path, 'skills', 'install'] + (orca_global_skills | map('regex_replace', '^', '--skill=') | list) + ['--dry-run', '--json'] }}"
+      environment:
+        HOME: "{{ ansible_facts.user_dir }}"
+        ORCA_USER_DATA_PATH: "{{ orca_user_data_path }}"
+        ORCA_TELEMETRY_DISABLED: "1"
+        DO_NOT_TRACK: "1"
+      register: orca_server_skills_plan
+      changed_when: false
+      check_mode: false
+
+    - name: Apply global curated Orca skill installation when changes are planned
+      ansible.builtin.command:
+        argv: "{{ [orca_server_cli_path, 'skills', 'install'] + (orca_global_skills | map('regex_replace', '^', '--skill=') | list) + ['--json'] }}"
+      environment:
+        HOME: "{{ ansible_facts.user_dir }}"
+        ORCA_USER_DATA_PATH: "{{ orca_user_data_path }}"
+        ORCA_TELEMETRY_DISABLED: "1"
+        DO_NOT_TRACK: "1"
+      when:
+        - not ansible_check_mode
+        - ((orca_server_skills_plan.stdout | from_json).plan.skills | map(attribute='ops') | flatten | rejectattr('kind', 'equalto', 'keep') | list | length) > 0
+      changed_when: true

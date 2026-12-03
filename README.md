@@ -92,7 +92,7 @@ Neither language is a translation branch or a secondary source. If a proposed ed
 
 ## Installation
 
-[Codex](https://developers.openai.com/codex/build-skills), [Pi](https://github.com/earendil-works/pi/blob/main/packages/coding-agent/docs/skills.md), and [OpenCode](https://opencode.ai/docs/skills/) read `~/.agents/skills`; [Claude Code](https://code.claude.com/docs/en/agent-sdk/skills) reads `~/.claude/skills`; CodeBuddy Code reads `~/.codebuddy/skills`. Under Orca, prefer worktree-local skills (`--local` via `orca.yaml`) to keep `~/.agents/skills` clean.
+[Codex](https://developers.openai.com/codex/build-skills), [Pi](https://github.com/earendil-works/pi/blob/main/packages/coding-agent/docs/skills.md), and [OpenCode](https://opencode.ai/docs/skills/) read `~/.agents/skills`; [Claude Code](https://code.claude.com/docs/en/agent-sdk/skills) reads `~/.claude/skills`; CodeBuddy Code reads `~/.codebuddy/skills`. Under Orca, install the curated core bundled skills globally (`orca-cli`, `orca-computer-use`, `orchestration`, `orca-emulator`, `orca-emulator-android`) verbatim via `orca-ide skills install` (skipping unrelated Jira/Linear/plugin skills; Orca's embedded browser needs no separate install and is driven by `orca-cli`).
 
 ### New Workstation Bootstrap (Optional, One-Time)
 

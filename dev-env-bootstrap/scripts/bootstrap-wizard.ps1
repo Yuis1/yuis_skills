@@ -241,15 +241,21 @@ if ($controlPlane -eq "orca" -or $controlPlane -eq "both") {
   $orcaLocalExe = Join-Path $env:LOCALAPPDATA "Programs\Orca\Orca.exe"
   if ($orcaExe -or (Test-Path $orcaLocalExe)) {
     Write-Host "  ✓ Orca Desktop/CLI detected." -ForegroundColor Green
+    $instOrcaSkills = Read-Host "  Install the 5 curated official Orca skills globally (unmodified triggers)? [y/N]"
+    if ($instOrcaSkills -match '^[Yy]') {
+      $orcaCmdPath = if ($orcaExe) { $orcaExe.Source } else { $orcaLocalExe }
+      & $orcaCmdPath skills install --skill=orca-cli --skill=orca-computer-use --skill=orchestration --skill=orca-emulator --skill=orca-emulator-android
+    }
   } else {
     Write-Host "  • Download official Orca Desktop installer from: https://github.com/stablyai/orca/releases" -ForegroundColor Yellow
     Write-Host "  • Zero-cloud default: leave 'orca auth status' signed out; rely on local 'gh'/'glab' CLIs (add internal Git hosts to NO_PROXY)." -ForegroundColor DarkGray
+    Write-Host "  • Curated global skills (no separate browser install needed): orca skills install --skill=orca-cli --skill=orca-computer-use --skill=orchestration --skill=orca-emulator --skill=orca-emulator-android" -ForegroundColor DarkGray
     $openOrca = Read-Host "  Open https://github.com/stablyai/orca/releases in browser now? [y/N]"
     if ($openOrca -match '^[Yy]') {
       Start-Process "https://github.com/stablyai/orca/releases"
     }
   }
-  Write-Host "  • Optional WSL2/worktree template: $($OpsDir)\templates\orca\orca.yaml.example (--local worktree skills isolation)." -ForegroundColor DarkGray
+  Write-Host "  • Optional worktree hooks template: $($OpsDir)\templates\orca\orca.yaml.example (Orca built-in browser is driven by orca-cli)." -ForegroundColor DarkGray
 }
 
 if ($controlPlane -eq "paseo" -or $controlPlane -eq "both") {

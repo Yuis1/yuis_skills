@@ -16,6 +16,7 @@
   when: ansible_facts.system | default('Linux') == 'Linux'
 
 - name: Probe whether orca-ide desktop launcher is installed (never replace /usr/bin/orca)
+  tags: [orca_skills]
   ansible.builtin.command:
     argv:
       - sh
@@ -35,3 +36,34 @@
   when:
     - ansible_facts.system | default('Linux') == 'Linux'
     - (orca_ide_probe.rc | default(1)) != 0
+
+- name: Manage curated global Orca skills via desktop launcher when present
+  tags: [orca_skills]
+  when:
+    - ansible_facts.system | default('Linux') == 'Linux'
+    - orca_install_global_skills | default(true) | bool
+    - (orca_global_skills | default([]) | length) > 0
+    - (orca_ide_probe.rc | default(1)) == 0
+  block:
+    - name: Plan global curated Orca skill installation via orca-ide
+      ansible.builtin.command:
+        argv: "{{ ['orca-ide', 'skills', 'install'] + (orca_global_skills | map('regex_replace', '^', '--skill=') | list) + ['--dry-run', '--json'] }}"
+      environment:
+        HOME: "{{ ansible_facts.user_dir }}"
+        ORCA_TELEMETRY_DISABLED: "1"
+        DO_NOT_TRACK: "1"
+      register: orca_desktop_skills_plan
+      changed_when: false
+      check_mode: false
+
+    - name: Apply global curated Orca skill installation via orca-ide when changes are planned
+      ansible.builtin.command:
+        argv: "{{ ['orca-ide', 'skills', 'install'] + (orca_global_skills | map('regex_replace', '^', '--skill=') | list) + ['--json'] }}"
+      environment:
+        HOME: "{{ ansible_facts.user_dir }}"
+        ORCA_TELEMETRY_DISABLED: "1"
+        DO_NOT_TRACK: "1"
+      when:
+        - not ansible_check_mode
+        - ((orca_desktop_skills_plan.stdout | from_json).plan.skills | map(attribute='ops') | flatten | rejectattr('kind', 'equalto', 'keep') | list | length) > 0
+      changed_when: true

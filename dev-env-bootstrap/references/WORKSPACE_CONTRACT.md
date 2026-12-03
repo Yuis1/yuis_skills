@@ -23,7 +23,7 @@ Standardize all engineering assets under one clean root (`~/dev/<namespace>` on 
 │   │   ├── host_vars/                  # Per-workstation overrides (Tailscale IP, ports, enabled agents)
 │   │   ├── playbooks/                  # Focused playbooks (orca.yml, paseo_daemon.yml) with group_vars/host_vars symlinks
 │   │   ├── roles/                      # Modular roles (common_safety, mirrors, proxy_client, coding_agents, orca_desktop, orca_server, paseo_daemon)
-│   │   ├── templates/orca/             # Opt-in per-worktree Orca config templates (orca.yaml.example, worktreeinclude.example)
+│   │   ├── templates/orca/             # Opt-in per-worktree Orca setup/archive templates (orca.yaml.example, worktreeinclude.example)
 │   │   ├── scripts/                    # Domain-scoped wrappers (scripts/ansible/, scripts/checks/)
 │   │   └── bootstrap/                  # Archived copy of dev-env-bootstrap after self-ejection
 │   ├── skills/                         # Canonical checkout of shared Agent Skills and user-level AGENTS.md
@@ -38,7 +38,7 @@ Standardize all engineering assets under one clean root (`~/dev/<namespace>` on 
 - **User CLI Binaries:** `~/.local/bin` (placed first on `PATH` for interactive shells, `orca-server.service`, and optional `paseo.service`; holds `orca-server-cli`, optional `paseo`, `codex`, `claude`, `pi`, `agy`, `opencode`, `browse`, `codebuddy`, `uv`, `dcg`). On Linux desktops, leave `/usr/bin/orca` (GNOME screen reader) untouched and launch Orca Desktop via `orca-ide`.
 - **User npm Prefix:** `~/.local` (`npm config set prefix ~/.local`), avoiding `sudo npm install -g` permission pollution.
 - **Shared Heavy SDKs:** `/opt/<sdk>` (such as `/opt/flutter`, `/opt/nodejs` owned by the developer group) or `~/.local/share/<sdk>`—never place SDKs or persistent caches inside `/tmp`.
-- **Orca Headless Isolation & Worktree-Scoped Skills:** Keep headless `orca-server` state in `~/.local/share/orca-server` (`0700` via `ORCA_USER_DATA_PATH`) separated from Desktop `~/.config/orca`; optionally copy `ops/templates/orca/orca.yaml.example` so Orca's `setup` hook installs bundled skills strictly `--local` per linked worktree and adds `.agents/skills/` to `git rev-parse --git-path info/exclude` without polluting `~/.agents/skills`.
+- **Orca Headless Isolation & Curated Global Skills:** Keep headless `orca-server` state in `~/.local/share/orca-server` (`0700` via `ORCA_USER_DATA_PATH`) separated from Desktop `~/.config/orca`. Globally install the 5 curated official bundled skills verbatim via `skills install` (`orca-cli` covering CLI + embedded browser with no separate browser installer needed, `orca-computer-use`, `orchestration`, `orca-emulator`, `orca-emulator-android`) while leaving unrelated Jira/Linear/VM/plugin skills uninstalled; keep `ops/templates/orca/orca.yaml.example` for optional worktree setup/archive hooks.
 
 ## 2. Canonical Green-Field Project Directory Contract
 
