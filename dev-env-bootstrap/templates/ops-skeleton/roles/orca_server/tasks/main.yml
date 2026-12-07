@@ -43,6 +43,12 @@
       DO_NOT_TRACK=1
   when: ansible_facts.system | default('Linux') == 'Linux'
 
+- name: Stat user-writable Orca Desktop AppImage for ORCA_SERVE_APPIMAGE wiring
+  ansible.builtin.stat:
+    path: "{{ orca_desktop_appimage_path }}"
+  register: orca_server_appimage_stat
+  when: ansible_facts.system | default('Linux') == 'Linux'
+
 - name: Configure systemd user service for Orca headless server (isolated user data, --refuse-public)
   ansible.builtin.copy:
     dest: "{{ ansible_facts.user_dir }}/.config/systemd/user/orca-server.service"
@@ -59,6 +65,18 @@
       Environment="ORCA_USER_DATA_PATH={{ orca_user_data_path }}"
       Environment="ORCA_TELEMETRY_DISABLED=1"
       Environment="DO_NOT_TRACK=1"
+      {% if (orca_server_proxy_enable | default(false) | bool) and (workstation_proxy_http_url | default('') | length) > 0 %}
+      Environment="http_proxy={{ workstation_proxy_http_url }}"
+      Environment="https_proxy={{ workstation_proxy_http_url }}"
+      Environment="HTTP_PROXY={{ workstation_proxy_http_url }}"
+      Environment="HTTPS_PROXY={{ workstation_proxy_http_url }}"
+      Environment="no_proxy={{ workstation_proxy_no_proxy }}"
+      Environment="NO_PROXY={{ workstation_proxy_no_proxy }}"
+      Environment="NODE_USE_ENV_PROXY=1"
+      {% endif %}
+      {% if orca_server_appimage_stat.stat.exists | default(false) %}
+      Environment="ORCA_SERVE_APPIMAGE={{ orca_desktop_appimage_path }}"
+      {% endif %}
       {% if (orca_terminal_memory_max | default('') | length) > 0 %}
       Environment="ORCA_TERMINAL_MEMORY_MAX={{ orca_terminal_memory_max }}"
       Environment="ORCA_TERMINAL_MEMORY_SWAP_MAX=0"
@@ -110,3 +128,77 @@
         - not ansible_check_mode
         - ((orca_server_skills_plan.stdout | from_json).plan.skills | map(attribute='ops') | flatten | rejectattr('kind', 'equalto', 'keep') | list | length) > 0
       changed_when: true
+
+- name: Ensure ~/.local/libexec directory exists for Orca server helpers
+  tags: [orca_mobile_mode]
+  ansible.builtin.file:
+    path: "{{ ansible_facts.user_dir }}/.local/libexec"
+    state: directory
+    mode: "0755"
+  when: ansible_facts.system | default('Linux') == 'Linux'
+
+- name: Install mobilePairingConnectionMode SQLite helper for Orca Server
+  tags: [orca_mobile_mode]
+  ansible.builtin.copy:
+    src: "orca-set-mobile-connection-mode.py"
+    dest: "{{ ansible_facts.user_dir }}/.local/libexec/orca-set-mobile-connection-mode.py"
+    mode: "0755"
+  when: ansible_facts.system | default('Linux') == 'Linux'
+
+- name: Check Orca Server profile mobilePairingConnectionMode in SQLite
+  tags: [orca_mobile_mode]
+  ansible.builtin.command:
+    argv:
+      - python3
+      - "{{ ansible_facts.user_dir }}/.local/libexec/orca-set-mobile-connection-mode.py"
+      - --data-root
+      - "{{ orca_user_data_path }}"
+      - --mode
+      - "{{ orca_mobile_pairing_connection_mode | default('local-only') }}"
+      - --check
+  register: orca_server_mobile_mode_check
+  changed_when: false
+  check_mode: false
+  when:
+    - ansible_facts.system | default('Linux') == 'Linux'
+    - not ansible_check_mode
+
+- name: Stop orca-server user service before updating profile-state.db mode
+  tags: [orca_mobile_mode]
+  ansible.builtin.systemd_service:
+    name: orca-server.service
+    scope: user
+    state: stopped
+  failed_when: false
+  when:
+    - ansible_facts.system | default('Linux') == 'Linux'
+    - not ansible_check_mode
+    - (orca_server_mobile_mode_check.stdout | default('{}') | from_json).needs_change | default(false)
+
+- name: Converge Orca Server profile mobilePairingConnectionMode to Tailscale/LAN mode
+  tags: [orca_mobile_mode]
+  ansible.builtin.command:
+    argv:
+      - python3
+      - "{{ ansible_facts.user_dir }}/.local/libexec/orca-set-mobile-connection-mode.py"
+      - --data-root
+      - "{{ orca_user_data_path }}"
+      - --mode
+      - "{{ orca_mobile_pairing_connection_mode | default('local-only') }}"
+  register: orca_server_mobile_mode_apply
+  changed_when: (orca_server_mobile_mode_apply.stdout | from_json).changed | default(false)
+  when:
+    - ansible_facts.system | default('Linux') == 'Linux'
+    - not ansible_check_mode
+    - (orca_server_mobile_mode_check.stdout | default('{}') | from_json).needs_change | default(false)
+
+- name: Ensure orca-server user service is started after mobilePairingConnectionMode update
+  tags: [orca_mobile_mode]
+  ansible.builtin.systemd_service:
+    name: orca-server.service
+    scope: user
+    state: started
+  when:
+    - ansible_facts.system | default('Linux') == 'Linux'
+    - not ansible_check_mode
+    - (orca_server_mobile_mode_apply.changed | default(false))

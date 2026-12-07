@@ -15,13 +15,17 @@ SKILL_ROOT="$(cd "${SCRIPT_DIR}/.." && pwd -P)"
 echo "=== [1/4] Running Zero-PII & Zero-Secret Leak Judge ==="
 python3 "${SCRIPT_DIR}/verify_no_leaks.py"
 
-echo "=== [2/4] Running Bash Syntax Checks (bash -n) ==="
+echo "=== [2/4] Running Bash Syntax & Python Helper Checks ==="
 while IFS= read -r -d '' sh_file; do
   bash -n "$sh_file"
   chmod +x "$sh_file"
 done < <(find "$SKILL_ROOT" -type f -name "*.sh" -print0)
+ORCA_MODE_HELPER="${SKILL_ROOT}/templates/ops-skeleton/roles/orca_server/files/orca-set-mobile-connection-mode.py"
+python3 -B -c 'import pathlib, sys; compile(pathlib.Path(sys.argv[1]).read_text(encoding="utf-8"), sys.argv[1], "exec")' "$ORCA_MODE_HELPER"
+test -L "${SKILL_ROOT}/templates/ops-skeleton/roles/orca_desktop/files/orca-set-mobile-connection-mode.py"
+test -r "${SKILL_ROOT}/templates/ops-skeleton/roles/orca_desktop/files/orca-set-mobile-connection-mode.py"
 chmod +x "${SCRIPT_DIR}/verify_no_leaks.py"
-echo "OK: All shell scripts passed bash -n."
+echo "OK: All shell scripts passed bash -n and Orca SQLite helper passed py_compile."
 
 echo "=== [3/4] Running Clean-Room End-to-End Workspace & Project Contract Simulation ==="
 mkdir -p "${HOME}/.cache"
@@ -34,6 +38,44 @@ cleanup() {
   fi
 }
 trap cleanup EXIT
+
+# Verify orca-set-mobile-connection-mode.py atomically converges profile-state.db
+python3 - "${SANDBOX}/orca-db-test" "$ORCA_MODE_HELPER" <<'PY'
+import hashlib, json, sqlite3, subprocess, sys
+from pathlib import Path
+
+root = Path(sys.argv[1])
+helper = sys.argv[2]
+db_path = root / "profiles/default/profile-state.db"
+db_path.parent.mkdir(parents=True, exist_ok=True)
+con = sqlite3.connect(str(db_path))
+con.execute("CREATE TABLE profile_state_documents (domain TEXT PRIMARY KEY, payload TEXT NOT NULL, domain_version INTEGER NOT NULL, revision INTEGER NOT NULL, updated_at INTEGER NOT NULL, content_hash TEXT NOT NULL)")
+con.execute("CREATE TABLE profile_state_meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)")
+payload = json.dumps({"mobilePairingConnectionMode": "automatic", "mobilePairingCustomAddress": None}, separators=(",", ":"))
+h = hashlib.sha256(payload.encode("utf-8")).hexdigest()
+con.execute("INSERT INTO profile_state_documents VALUES ('settings', ?, 1, 5, 1000, ?)", (payload, h))
+con.execute("INSERT INTO profile_state_meta VALUES ('revision', '5')")
+con.commit()
+con.close()
+
+chk = json.loads(subprocess.check_output([sys.executable, helper, "--data-root", str(root), "--mode", "local-only", "--check"], text=True))
+assert chk["needs_change"] is True and chk["changed"] is False, chk
+
+apply = json.loads(subprocess.check_output([sys.executable, helper, "--data-root", str(root), "--mode", "local-only"], text=True))
+assert apply["changed"] is True and apply["profiles"][0]["revision"] == 6, apply
+
+chk2 = json.loads(subprocess.check_output([sys.executable, helper, "--data-root", str(root), "--mode", "local-only", "--check"], text=True))
+assert chk2["needs_change"] is False and chk2["profiles"][0]["mode"] == "local-only", chk2
+
+con = sqlite3.connect(str(db_path))
+new_payload, rev, stored_hash = con.execute("SELECT payload, revision, content_hash FROM profile_state_documents WHERE domain='settings'").fetchone()
+meta_rev = con.execute("SELECT value FROM profile_state_meta WHERE key='revision'").fetchone()[0]
+con.close()
+assert json.loads(new_payload)["mobilePairingConnectionMode"] == "local-only"
+assert rev == 6 and meta_rev == "6"
+assert hashlib.sha256(new_payload.encode("utf-8")).hexdigest() == stored_hash
+PY
+echo "OK: orca-set-mobile-connection-mode.py passed clean-room SQLite convergence simulation."
 
 # Verify dirty path guardrail rejects /tmp paths
 if bash "${SCRIPT_DIR}/init-workspace-contract.sh" --workspace "/tmp/dirty-workspace" --no-link-user-rules >/dev/null 2>&1; then

@@ -16,12 +16,14 @@
         - codebuddy
       register: audit_agent_bins
 
-    - name: Check Orca Desktop launcher binary (/usr/bin/orca-ide or ~/.local/bin/orca-ide)
+    - name: Check Orca Desktop launcher binary (/usr/bin/orca-ide, AppImage, or desktop wrapper)
       ansible.builtin.stat:
         path: "{{ item }}"
       loop:
         - "/usr/bin/orca-ide"
         - "{{ ansible_facts.user_dir }}/.local/bin/orca-ide"
+        - "{{ ansible_facts.user_dir }}/.local/bin/orca-desktop-launch"
+        - "{{ orca_desktop_appimage_path | default(ansible_facts.user_dir ~ '/.local/opt/orca/orca-linux.AppImage') }}"
       register: audit_orca_desktop_bins
 
     - name: Check Orca headless systemd user service unit

@@ -15,6 +15,13 @@
       DO_NOT_TRACK=1
   when: ansible_facts.system | default('Linux') == 'Linux'
 
+- name: Stat user-writable Orca Desktop AppImage (preferred for rootless zero-sudo auto-updates)
+  tags: [orca_skills]
+  ansible.builtin.stat:
+    path: "{{ orca_desktop_appimage_path }}"
+  register: orca_appimage_stat
+  when: ansible_facts.system | default('Linux') == 'Linux'
+
 - name: Probe whether orca-ide desktop launcher is installed (never replace /usr/bin/orca)
   tags: [orca_skills]
   ansible.builtin.command:
@@ -27,14 +34,17 @@
   failed_when: false
   when: ansible_facts.system | default('Linux') == 'Linux'
 
-- name: Emit installation notice if orca-ide is not installed yet
+- name: Emit installation notice if neither Orca AppImage nor orca-ide is installed yet
   ansible.builtin.debug:
     msg: >-
-      orca-ide was not found on PATH. Install the official Orca Desktop package
-      (https://github.com/stablyai/orca/releases) which provides orca-ide on Linux,
-      and never overwrite /usr/bin/orca (GNOME screen reader).
+      Neither {{ orca_desktop_appimage_path }} nor orca-ide was found. Download the official
+      orca-linux.AppImage (https://github.com/stablyai/orca/releases) to {{ orca_desktop_appimage_path }}
+      (mode 0755, user-owned) for rootless zero-sudo auto-updates (ensure libfuse2t64/libfuse2 and,
+      if kernel.apparmor_restrict_unprivileged_userns=1, /etc/apparmor.d/orca-appimage), and never
+      overwrite /usr/bin/orca (GNOME screen reader).
   when:
     - ansible_facts.system | default('Linux') == 'Linux'
+    - not (orca_appimage_stat.stat.exists | default(false))
     - (orca_ide_probe.rc | default(1)) != 0
 
 - name: Manage curated global Orca skills via desktop launcher when present
@@ -67,3 +77,147 @@
         - not ansible_check_mode
         - ((orca_desktop_skills_plan.stdout | from_json).plan.skills | map(attribute='ops') | flatten | rejectattr('kind', 'equalto', 'keep') | list | length) > 0
       changed_when: true
+
+- name: Ensure local Orca wrapper and desktop entry directories exist
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    mode: "0755"
+  loop:
+    - "{{ ansible_facts.user_dir }}/.local/bin"
+    - "{{ ansible_facts.user_dir }}/.local/libexec"
+    - "{{ ansible_facts.user_dir }}/.local/share/applications"
+  when: ansible_facts.system | default('Linux') == 'Linux'
+
+- name: Check libfuse.so.2 and AppArmor userns prerequisites for AppImage desktop installs
+  ansible.builtin.command:
+    argv:
+      - sh
+      - -c
+      - >-
+        fuse_ok=0;
+        if ldconfig -p 2>/dev/null | grep -q 'libfuse\.so\.2' || [ -e /usr/lib/x86_64-linux-gnu/libfuse.so.2 ] || [ -e /usr/lib/aarch64-linux-gnu/libfuse.so.2 ]; then fuse_ok=1; fi;
+        userns_restricted=$(cat /proc/sys/kernel/apparmor_restrict_unprivileged_userns 2>/dev/null || echo 0);
+        apparmor_ok=1;
+        if [ "$userns_restricted" = "1" ] && [ ! -f /etc/apparmor.d/orca-appimage ]; then apparmor_ok=0; fi;
+        echo "fuse_ok=$fuse_ok apparmor_ok=$apparmor_ok userns_restricted=$userns_restricted"
+  register: orca_appimage_prereq_probe
+  changed_when: false
+  failed_when: false
+  when:
+    - ansible_facts.system | default('Linux') == 'Linux'
+    - orca_appimage_stat.stat.exists | default(false)
+
+- name: Emit remediation notice if AppImage FUSE2 or AppArmor profile is missing
+  ansible.builtin.debug:
+    msg: >-
+      AppImage runtime prerequisite incomplete ({{ orca_appimage_prereq_probe.stdout | default('') }}).
+      Ensure libfuse2t64 (or libfuse2) is installed and create /etc/apparmor.d/orca-appimage
+      (abi <abi/4.0>, profile orca-appimage "{{ orca_desktop_appimage_path }}" flags=(unconfined) { userns, })
+      if kernel.apparmor_restrict_unprivileged_userns=1.
+  when:
+    - ansible_facts.system | default('Linux') == 'Linux'
+    - orca_appimage_stat.stat.exists | default(false)
+    - "'fuse_ok=0' in (orca_appimage_prereq_probe.stdout | default('')) or 'apparmor_ok=0' in (orca_appimage_prereq_probe.stdout | default(''))"
+
+- name: Deploy fail-open Orca Desktop launcher wrapper (telemetry blocked, proxy checked when enabled)
+  ansible.builtin.copy:
+    dest: "{{ ansible_facts.user_dir }}/.local/bin/orca-desktop-launch"
+    mode: "0755"
+    content: |
+      #!/usr/bin/env bash
+      set -euo pipefail
+      export ORCA_TELEMETRY_DISABLED=1
+      export DO_NOT_TRACK=1
+      {% if (orca_desktop_proxy_enable | default(false) | bool) and (workstation_proxy_http_url | default('') | length) > 0 %}
+      if python3 - "{{ workstation_proxy_http_url }}" <<'PY' >/dev/null 2>&1
+      import socket, sys, urllib.parse
+      u = urllib.parse.urlparse(sys.argv[1])
+      host = u.hostname or "127.0.0.1"
+      port = u.port or (443 if u.scheme == "https" else 80)
+      with socket.create_connection((host, port), timeout=0.4):
+          pass
+      PY
+      then
+        export http_proxy="{{ workstation_proxy_http_url }}"
+        export https_proxy="{{ workstation_proxy_http_url }}"
+        export HTTP_PROXY="{{ workstation_proxy_http_url }}"
+        export HTTPS_PROXY="{{ workstation_proxy_http_url }}"
+        export no_proxy="{{ workstation_proxy_no_proxy }}"
+        export NO_PROXY="{{ workstation_proxy_no_proxy }}"
+        export NODE_USE_ENV_PROXY=1
+      fi
+      {% endif %}
+      if [ -x "{{ orca_desktop_appimage_path }}" ]; then
+        exec "{{ orca_desktop_appimage_path }}" "$@"
+      elif [ -x "/usr/bin/orca-ide" ]; then
+        exec /usr/bin/orca-ide "$@"
+      fi
+      bin_path="$(command -v orca-ide || true)"
+      if [ -n "${bin_path}" ] && [ "${bin_path}" != "${BASH_SOURCE[0]}" ]; then
+        exec "${bin_path}" "$@"
+      fi
+      echo "Orca Desktop binary not found at {{ orca_desktop_appimage_path }} or /usr/bin/orca-ide" >&2
+      exit 127
+  when: ansible_facts.system | default('Linux') == 'Linux'
+
+- name: Configure user desktop entry to invoke fail-open orca-desktop-launch wrapper
+  ansible.builtin.copy:
+    dest: "{{ ansible_facts.user_dir }}/.local/share/applications/orca-ide.desktop"
+    mode: "0644"
+    content: |
+      [Desktop Entry]
+      Name=Orca
+      Comment=AI Coding Workspace
+      Exec={{ ansible_facts.user_dir }}/.local/bin/orca-desktop-launch %U
+      Terminal=false
+      Type=Application
+      Icon=orca-ide
+      Categories=Development;IDE;
+      StartupWMClass=Orca
+  when:
+    - ansible_facts.system | default('Linux') == 'Linux'
+    - (orca_appimage_stat.stat.exists | default(false)) or ((orca_ide_probe.rc | default(1)) == 0)
+
+- name: Install mobilePairingConnectionMode SQLite helper for Orca Desktop
+  tags: [orca_mobile_mode]
+  ansible.builtin.copy:
+    src: "orca-set-mobile-connection-mode.py"
+    dest: "{{ ansible_facts.user_dir }}/.local/libexec/orca-set-mobile-connection-mode.py"
+    mode: "0755"
+  when: ansible_facts.system | default('Linux') == 'Linux'
+
+- name: Check Orca Desktop profile mobilePairingConnectionMode in SQLite
+  tags: [orca_mobile_mode]
+  ansible.builtin.command:
+    argv:
+      - python3
+      - "{{ ansible_facts.user_dir }}/.local/libexec/orca-set-mobile-connection-mode.py"
+      - --data-root
+      - "{{ orca_desktop_user_data_path }}"
+      - --mode
+      - "{{ orca_mobile_pairing_connection_mode | default('local-only') }}"
+      - --check
+  register: orca_desktop_mobile_mode_check
+  changed_when: false
+  check_mode: false
+  when:
+    - ansible_facts.system | default('Linux') == 'Linux'
+    - not ansible_check_mode
+
+- name: Converge Orca Desktop profile mobilePairingConnectionMode to Tailscale/LAN mode
+  tags: [orca_mobile_mode]
+  ansible.builtin.command:
+    argv:
+      - python3
+      - "{{ ansible_facts.user_dir }}/.local/libexec/orca-set-mobile-connection-mode.py"
+      - --data-root
+      - "{{ orca_desktop_user_data_path }}"
+      - --mode
+      - "{{ orca_mobile_pairing_connection_mode | default('local-only') }}"
+  register: orca_desktop_mobile_mode_apply
+  changed_when: (orca_desktop_mobile_mode_apply.stdout | from_json).changed | default(false)
+  when:
+    - ansible_facts.system | default('Linux') == 'Linux'
+    - not ansible_check_mode
+    - (orca_desktop_mobile_mode_check.stdout | default('{}') | from_json).needs_change | default(false)

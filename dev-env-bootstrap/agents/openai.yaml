@@ -1,4 +1,4 @@
 interface:
   display_name: "Multi-Agent Dev Environment Bootstrapper"
-  short_description: "Bootstrap-only wizard for optional Orca (recommended) or Paseo control planes, Tailscale/relay, split-tunnel proxies, mirrors, coding agents, Ansible IaC, and workspace contracts"
+  short_description: "Bootstrap-only wizard for optional Orca (recommended, telemetry-off, Tailscale-first) or Paseo control planes, split-tunnel proxies, mirrors, coding agents, Ansible IaC, and workspace contracts"
   default_prompt: "Use $dev-env-bootstrap to initialize or converge this workstation's multi-agent coding environment in strict bootstrap dependency order (with optional Orca recommended or Paseo control plane), verify all stages via live protocol probes, scaffold the local Ansible IaC control plane and project directory contract, and self-eject the bootstrap skill upon completion."

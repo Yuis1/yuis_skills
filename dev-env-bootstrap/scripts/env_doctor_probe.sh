@@ -39,6 +39,7 @@ import json
 import os
 import re
 import shutil
+import sqlite3
 import subprocess
 import sys
 from datetime import datetime, timezone
@@ -92,6 +93,8 @@ def detect_control_plane_choice() -> tuple[str, dict[str, str], dict[str, str]]:
         [
             shutil.which("orca-ide") is not None,
             shutil.which("orca-server-cli") is not None,
+            (home / ".local/opt/orca/orca-linux.AppImage").is_file(),
+            (home / ".local/bin/orca-desktop-launch").is_file(),
             Path("/Applications/Orca.app").exists(),
             (home / ".config/systemd/user/orca-server.service").exists(),
         ]
@@ -235,12 +238,65 @@ def check_stage_4() -> dict:
     }
 
 
+def read_orca_mobile_modes(data_roots: list[Path]) -> dict[str, str | None]:
+    modes: dict[str, str | None] = {}
+    for root in data_roots:
+        profiles_dir = root / "profiles"
+        if not profiles_dir.is_dir():
+            continue
+        for db_path in sorted(profiles_dir.glob("*/profile-state.db")):
+            key = f"{root.name}/{db_path.parent.name}"
+            try:
+                con = sqlite3.connect(f"file:{db_path}?mode=ro", uri=True)
+                try:
+                    row = con.execute(
+                        "SELECT payload FROM profile_state_documents WHERE domain = 'settings'"
+                    ).fetchone()
+                finally:
+                    con.close()
+                if row and isinstance(row[0], str):
+                    parsed = json.loads(row[0])
+                    if isinstance(parsed, dict):
+                        val = parsed.get("mobilePairingConnectionMode")
+                        modes[key] = str(val) if val is not None else None
+            except (sqlite3.Error, json.JSONDecodeError, OSError):
+                modes[key] = "unreadable"
+    return modes
+
+
 def probe_orca_control_plane(host_vars: dict[str, str], env_vars: dict[str, str]) -> tuple[bool, str | None, dict]:
     orca_ide = shutil.which("orca-ide")
     orca_server_cli = shutil.which("orca-server-cli")
+    appimage_path = home / ".local/opt/orca/orca-linux.AppImage"
+    appimage_exists = appimage_path.is_file()
+    desktop_wrapper_present = (home / ".local/bin/orca-desktop-launch").is_file()
     orca_app = Path("/Applications/Orca.app").exists()
     orca_generic = (not sys.platform.startswith("linux")) and (shutil.which("orca") is not None)
-    orca_installed = bool(orca_ide or orca_server_cli or orca_app or orca_generic)
+    orca_installed = bool(orca_ide or appimage_exists or orca_server_cli or orca_app or orca_generic)
+
+    appimage_writable: bool | None = None
+    appimage_executable: bool | None = None
+    fuse2_ok: bool | None = None
+    apparmor_ok: bool | None = None
+    if appimage_exists and sys.platform.startswith("linux"):
+        appimage_writable = os.access(appimage_path, os.W_OK)
+        appimage_executable = os.access(appimage_path, os.X_OK)
+        fuse2_ok = any(
+            Path(p).exists()
+            for p in (
+                "/usr/lib/x86_64-linux-gnu/libfuse.so.2",
+                "/usr/lib/aarch64-linux-gnu/libfuse.so.2",
+            )
+        )
+        if not fuse2_ok and shutil.which("ldconfig"):
+            rc_ld, out_ld, _ = run_cmd(["ldconfig", "-p"])
+            if rc_ld == 0 and "libfuse.so.2" in out_ld:
+                fuse2_ok = True
+        userns_flag = Path("/proc/sys/kernel/apparmor_restrict_unprivileged_userns")
+        if userns_flag.is_file() and userns_flag.read_text(encoding="utf-8", errors="ignore").strip() == "1":
+            apparmor_ok = Path("/etc/apparmor.d/orca-appimage").is_file()
+        else:
+            apparmor_ok = True
 
     env_d_file = home / ".config/environment.d/90-orca-privacy.conf"
     env_d_text = env_d_file.read_text(encoding="utf-8", errors="ignore") if env_d_file.is_file() else ""
@@ -251,6 +307,7 @@ def probe_orca_control_plane(host_vars: dict[str, str], env_vars: dict[str, str]
     unit_path = home / ".config/systemd/user/orca-server.service"
     unit_present = unit_path.is_file()
     unit_hardened = True
+    unit_proxy_configured: bool | None = None
     if unit_present:
         unit_text = unit_path.read_text(encoding="utf-8", errors="ignore")
         has_refuse_public = "--refuse-public" in unit_text
@@ -258,6 +315,7 @@ def probe_orca_control_plane(host_vars: dict[str, str], env_vars: dict[str, str]
         has_telem = "ORCA_TELEMETRY_DISABLED=1" in unit_text
         has_wildcard_unit = ("0.0.0.0" in unit_text) or ("--bind ::" in unit_text) or ("--bind *" in unit_text)
         unit_hardened = has_refuse_public and has_user_data and has_telem and (not has_wildcard_unit)
+        unit_proxy_configured = ("NO_PROXY=" in unit_text) and ("NODE_USE_ENV_PROXY=1" in unit_text)
 
     port_raw = host_vars.get("orca_listen_port") or env_vars.get("ORCA_LISTEN_PORT", "6867")
     port = port_raw if port_raw.isdigit() else "6867"
@@ -270,21 +328,47 @@ def probe_orca_control_plane(host_vars: dict[str, str], env_vars: dict[str, str]
                     if any(w in line for w in (f"0.0.0.0:{port}", f"*:{port}", f"[::]:{port}", f":::{port}")):
                         orca_unsafe_listen = True
 
-    orca_pass = orca_installed and privacy_env_ok and unit_hardened and (not orca_unsafe_listen)
+    server_data_raw = host_vars.get("orca_user_data_path") or env_vars.get("ORCA_USER_DATA_PATH") or str(home / ".local/share/orca-server")
+    server_data_root = Path(os.path.expanduser(server_data_raw))
+    mobile_modes = read_orca_mobile_modes([home / ".config/orca", server_data_root])
+    relay_default_detected = any(val == "automatic" for val in mobile_modes.values())
+
+    appimage_broken = bool(
+        appimage_exists
+        and sys.platform.startswith("linux")
+        and (not appimage_writable or not appimage_executable or not fuse2_ok or not apparmor_ok)
+    )
+    orca_pass = (
+        orca_installed
+        and privacy_env_ok
+        and unit_hardened
+        and (not orca_unsafe_listen)
+        and (not appimage_broken)
+        and (not relay_default_detected)
+    )
     err = None
     if not orca_pass:
         if orca_unsafe_listen or not unit_hardened or (orca_installed and not privacy_env_ok):
             err = "ERR_ORCA_UNSAFE_BIND"
+        elif appimage_broken or relay_default_detected:
+            err = "ERR_ORCA_AUTO_UPDATE_OR_RELAY"
         else:
             err = "ERR_ORCA_NOT_INSTALLED"
 
     facts = {
-        "orca_ide_installed": bool(orca_ide or orca_app),
+        "orca_ide_installed": bool(orca_ide or appimage_exists or orca_app),
+        "orca_appimage_installed": appimage_exists,
+        "orca_appimage_writable": appimage_writable,
+        "fuse2_available": fuse2_ok,
+        "apparmor_userns_ok": apparmor_ok,
+        "desktop_wrapper_present": desktop_wrapper_present,
         "orca_server_cli_installed": bool(orca_server_cli),
         "privacy_env_configured": privacy_env_ok,
         "systemd_user_unit_present": unit_present,
         "systemd_unit_hardened": unit_hardened,
+        "systemd_unit_proxy_configured": unit_proxy_configured,
         "zero_wildcard_bind": not orca_unsafe_listen,
+        "mobile_pairing_connection_modes": mobile_modes,
         "listen_port": int(port),
     }
     return orca_pass, err, facts

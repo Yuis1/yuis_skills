@@ -27,7 +27,7 @@ cargo_sparse_mirror_url: "sparse+https://mirrors.ustc.edu.cn/crates.io-index/"
 
 # Stage 1B: Split-tunnel proxy
 workstation_proxy_http_url: "http://127.0.0.1:7890"
-workstation_proxy_no_proxy: "localhost,127.0.0.1,::1,100.64.0.0/10,.local,.cn,npmmirror.com,tsinghua.edu.cn,ustc.edu.cn"
+workstation_proxy_no_proxy: "localhost,127.0.0.1,::1,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,100.64.0.0/10,.ts.net,.local,.cn,npmmirror.com,tsinghua.edu.cn,ustc.edu.cn"
 
 # Stage 3: Coding Agents (installed into ~/.local/bin before Orca/Paseo starts)
 coding_agents_npm_prefix: "{{ ansible_facts.user_dir }}/.local"
@@ -42,12 +42,17 @@ coding_agents_npm_packages:
 # Stage 4 & 5: Overlay network, Orca (recommended) & optional Paseo security boundary
 tailscale_client_port: 41641
 
-# Orca settings (private bind only; telemetry off by default)
+# Orca settings (private bind only; telemetry off by default; official sign-in allowed)
 # Set orca_bind_mode to 'loopback' (127.0.0.1) or 'tailscale' (active tailscale0 IPv4)
 orca_bind_mode: "loopback"
 orca_listen_port: 6867
 orca_user_data_path: "{{ ansible_facts.user_dir }}/.local/share/orca-server"
+orca_desktop_user_data_path: "{{ ansible_facts.user_dir }}/.config/orca"
+orca_desktop_appimage_path: "{{ ansible_facts.user_dir }}/.local/opt/orca/orca-linux.AppImage"
 orca_server_cli_path: "{{ ansible_facts.user_dir }}/.local/bin/orca-server-cli"
+orca_desktop_proxy_enable: false
+orca_server_proxy_enable: false
+orca_mobile_pairing_connection_mode: "local-only"
 orca_terminal_memory_max: ""
 orca_install_global_skills: true
 orca_global_skills:

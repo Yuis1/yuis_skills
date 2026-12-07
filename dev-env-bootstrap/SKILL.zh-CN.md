@@ -1,6 +1,6 @@
 ---
 name: dev-env-bootstrap
-description: Bootstrap a multi-agent integrated development environment across Linux and Windows (PowerShell 7, Git Bash, WSL2), domestic mirrors, split-tunnel proxies (ShellCrash, v2rayA, v2rayN), Coding Agents, optional Orca (recommended) and/or Paseo control planes with strict private-bind and zero-cloud defaults, Tailscale overlay networking, local Ansible IaC control plane, and canonical project directory contracts. Run during initial machine setup only; self-ejects after verification.
+description: Bootstrap a multi-agent integrated development environment across Linux and Windows (PowerShell 7, Git Bash, WSL2), domestic mirrors, split-tunnel proxies (ShellCrash, v2rayA, v2rayN), Coding Agents, optional Orca (recommended) and/or Paseo control planes with strict private-bind, telemetry-off, and Tailscale-first defaults, Tailscale overlay networking, local Ansible IaC control plane, and canonical project directory contracts. Run during initial machine setup only; self-ejects after verification.
 ---
 
 [English](SKILL.md) | [简体中文](SKILL.zh-CN.md)
@@ -12,7 +12,7 @@ description: Bootstrap a multi-agent integrated development environment across L
 ## 安全与带外机密采集边界
 
 - **禁止在聊天窗口采集凭据：** 严禁让用户在与 AI 的聊天对话框中粘贴连接密码、API Key、代理订阅链接或 Tailscale 认证密钥。必须引导用户在本地终端运行 `scripts/bootstrap-wizard.sh`（Windows 下为 `scripts/bootstrap-wizard.ps1`），通过 `ask_secret` 无回显输入直接写入 `<WORKSPACE_ROOT>/ops/.local-secrets/` 下的 `0600` 受限文件。
-- **私网监听、零云端与进程隔离边界：** Orca 与 Paseo 仅允许绑定回环地址（`127.0.0.1`、`::1`）或当前 `tailscale0` IPv4（`100.x.y.z`），严禁暴露 `0.0.0.0`、`::` 或开放局域网接口。Orca 默认开启 `--refuse-public`、`--no-pairing`、`ORCA_TELEMETRY_DISABLED=1`、`DO_NOT_TRACK=1`，使用隔离目录 `ORCA_USER_DATA_PATH=~/.local/share/orca-server`，保持 `orca auth status` 未登录（使用本地 `gh`/`glab`），Linux 下不覆盖 `/usr/bin/orca`（GNOME 屏幕阅读器；改用 `orca-ide` 与 `orca-server-cli`）。
+- **私网监听、禁遥测与进程隔离边界：** Orca 与 Paseo 仅允许绑定回环地址（`127.0.0.1`、`::1`）或当前 `tailscale0` IPv4（`100.x.y.z`），严禁暴露 `0.0.0.0`、`::` 或开放局域网接口。Orca 强制开启 `--refuse-public`、`--no-pairing`、`ORCA_TELEMETRY_DISABLED=1`、`DO_NOT_TRACK=1` 与隔离目录 `ORCA_USER_DATA_PATH=~/.local/share/orca-server`；允许按需登录官方 Orca 账号，同时保留本地 `gh`/`glab` CLI 处理 Git；将 `mobilePairingConnectionMode` 收敛为 `local-only`（优先 Tailscale/局域网直连而非 Orca Relay），并在 Linux 下保留 `/usr/bin/orca`（GNOME 屏幕阅读器）不被覆盖，改用 `orca-linux.AppImage`/`orca-ide` 与 `orca-server-cli`。
 - **可恢复删除护栏优先：** 在执行自动化收敛脚本前，优先部署并启用 `trash-cli` 与破坏性命令守卫（`dcg`）。严禁将 `rm` 设置为 `trash` 的 Shell 别名；所有清理脚本必须显式调用 `trash-put`。
 
 ## 严格自举依赖次序
@@ -39,7 +39,7 @@ description: Bootstrap a multi-agent integrated development environment across L
    - **纯回环与路径 B（单机 Orca / Paseo 官方中继兜底）：** 单机使用 Orca 时仅需绑定 `127.0.0.1`（`loopback` 模式），无需安装 Tailscale 或任何云端中继；若选择 Paseo 且不使用 Tailscale，则将 Paseo 严格绑定在 `127.0.0.1` 并启用加密官方中继完成移动端配对。
 6. **Stage 5 — 可选 Agent 控制面（优先推荐 Orca，Paseo 可选）：**
    - 当 Stage 3 所有 CLI 就绪后，选择 `CONTROL_PLANE_CHOICE`：**`orca`**（推荐）、**`paseo`**（可选）、**`both`**（`6867` + `6768` 端口）或 **`none`**（纯 CLI）。
-   - **Orca（优先推荐）：** 从 [Orca Releases](https://github.com/stablyai/orca/releases) 安装桌面端（`orca-ide`）与/或无头 `orca-server`（`~/.local/bin/orca-server-cli`，端口 `6867`，`KillMode=process`，配置 `orca-server.service` 并启用 `--supervise --no-pairing --bind <IP> --pairing-address <IP> --port 6867 --refuse-public`）。保持关闭遥测与云端，通过 `skills install` 原样全局精简安装 5 项核心官方技能（`orca-cli` 含内置浏览器、`orca-computer-use`、`orchestration`、`orca-emulator`、`orca-emulator-android`，内置浏览器无需单独安装），并可按需复制 `templates/orca/orca.yaml.example` 配置工作树初始化与归档钩子。
+   - **Orca（优先推荐）：** Linux 桌面端优先从 [Orca Releases](https://github.com/stablyai/orca/releases) 下载官方无特权 `orca-linux.AppImage` 至用户可写的 `~/.local/opt/orca/orca-linux.AppImage`（`0755`，确保 `libfuse2t64`/`libfuse2` 及 `apparmor_restrict_unprivileged_userns=1` 时的 `/etc/apparmor.d/orca-appimage`，实现免 `sudo` 自动更新），由 fail-open 包装脚本 `~/.local/bin/orca-desktop-launch` 启动；无头服务端安装 `orca-server`（`~/.local/bin/orca-server-cli`，端口 `6867`，`KillMode=process`，设置 `ORCA_SERVE_APPIMAGE` 并在 `orca-server.service` 启用 `--supervise --no-pairing --bind <IP> --pairing-address <IP> --port 6867 --refuse-public`）。同时向桌面端与 `orca-server.service` 注入 fail-open 代理、包含 `100.64.0.0/10`/`.ts.net`/内部 Git 域名的 `NO_PROXY` 以及 `NODE_USE_ENV_PROXY=1`，保障自动更新及本地/远端 Coding Agents（`agy acp`、`codex`、`claude`）正常连通。硬性阻断遥测（`ORCA_TELEMETRY_DISABLED=1`、`DO_NOT_TRACK=1`）同时允许按需登录官方 Orca 账号；将 `mobilePairingConnectionMode` 收敛为 `local-only`（自定义地址保持 `null`）；其中 `--no-pairing` 仅关闭启动弹窗，多台 Tailscale 桌面端仍可通过 `orca-server-cli pair --address <TAILSCALE_IPV4> --rotate --json` 与 `ORCA_USER_DATA_PATH="$HOME/.config/orca" orca-server-cli environment add --name <host> --pairing-code <url> --json` 动态配对（未图形首登的 Linux 桌面端先继承 D-Bus/XDG 环境变量通过 `xvfb-run -a` 初始化一次后再配对）。通过 `skills install` 原样全局精简安装 5 项核心官方技能（`orca-cli` 含内置浏览器、`orca-computer-use`、`orchestration`、`orca-emulator`、`orca-emulator-android`，内置浏览器无需单独安装），并可按需复制 `templates/orca/orca.yaml.example` 配置工作树初始化与归档钩子。
    - **Paseo（可选）：** 安装 `@getpaseo/cli`（`~/.local/bin/paseo`），无回显采集经 `bcrypt` 轮数 `12` 加密的密码，写入 `0600` `~/.paseo/config.json`（含字符串 `daemon.listen` `127.0.0.1` 或 `tailscale0` IP、端口 `6768` 与 `auth.password`），启动 `paseo.service` 并引导手机端配对。
 7. **Stage 6 — 本地 Ansible IaC 收敛固化、端到端总探针验收与向导自退场：**
    - 将本机收敛参数（含 `ops_control_plane_choice`、`ops_enable_orca_desktop`、`ops_enable_orca_server`、`ops_enable_paseo_daemon`）写入 `<WORKSPACE_ROOT>/ops/host_vars/local-workstation.yml` 与 `group_vars/all/main.yml`，并通过 `ansible-playbook --syntax-check`。
@@ -78,7 +78,7 @@ pwsh -ExecutionPolicy Bypass -File .\scripts\env_doctor_probe.ps1 -WorkspaceRoot
 
 严禁凭模型口头自评宣布环境就绪，每次运行必须经由以下外部确定性裁判放行：
 
-1. **运行时协议探针裁判：** `scripts/env_doctor_probe.sh`（或 `.ps1`）实测工作区权限、国内镜像、代理分流 TLS、Agent CLI 可用性、所选 Stage 5 安全姿态（`6867` 端口 Orca 隐私/隔离/零全接口绑定、`6768` 端口 Paseo `0600`/`bcrypt`/零全接口绑定，或 `none` 跳过）及 Ansible 语法。
+1. **运行时协议探针裁判：** `scripts/env_doctor_probe.sh`（或 `.ps1`）实测工作区权限、国内镜像、代理分流 TLS、Agent CLI 可用性、所选 Stage 5 安全姿态（`6867` 端口 Orca 隐私/隔离/零全接口绑定/`0755` AppImage/`libfuse.so.2`/`local-only`、`6768` 端口 Paseo `0600`/`bcrypt`/零全接口绑定，或 `none` 跳过）及 Ansible 语法。
 2. **构件与零泄漏静态裁判（供维护者使用）：** `python3 scripts/verify_no_leaks.py` 与 `bash scripts/verify_bootstrap_artifacts.sh`，确保零本机隐私/密钥残留且全部脚本与模板 100% 通过语法检查。
 
 ## 按需渐进阅读参考

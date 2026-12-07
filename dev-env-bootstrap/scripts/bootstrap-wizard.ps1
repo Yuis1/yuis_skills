@@ -9,7 +9,7 @@
   Stage 2: Canonical workspace directory contract (D:\dev\<namespace> or ~\dev\<namespace>, .worktrees, ops/, .local-secrets/).
   Stage 3: Core runtimes & Coding Agent CLIs (Codex, Claude, Pi, Antigravity, OpenCode + Browse, CodeBuddy) BEFORE Orca/Paseo.
   Stage 4: Overlay network & remote access mode selection (Tailscale Direct vs Loopback / Paseo Relay).
-  Stage 5: Optional Agent Control Plane — Orca Desktop/CLI (Recommended, zero-cloud privacy env) and/or Paseo Daemon (0600 boundary, bcrypt password).
+  Stage 5: Optional Agent Control Plane — Orca Desktop/CLI (Recommended, telemetry-off privacy env, Tailscale-first) and/or Paseo Daemon (0600 boundary, bcrypt password).
   Stage 6: Ansible IaC host_vars convergence, end-to-end outside judge probe (env_doctor_probe.ps1), and self-ejection.
 #>
 param(
@@ -228,6 +228,7 @@ $envLines += "TAILSCALE_IPV4='$tsIp'"
 $envLines += "CONTROL_PLANE_CHOICE='$controlPlane'"
 $envLines += "ORCA_BIND_MODE='loopback'"
 $envLines += "ORCA_LISTEN_PORT='6867'"
+$envLines += "ORCA_MOBILE_PAIRING_CONNECTION_MODE='local-only'"
 
 if ($controlPlane -eq "orca" -or $controlPlane -eq "both") {
   $enableOrcaDesktop = $true
@@ -235,7 +236,7 @@ if ($controlPlane -eq "orca" -or $controlPlane -eq "both") {
   [Environment]::SetEnvironmentVariable("DO_NOT_TRACK", "1", "User")
   $env:ORCA_TELEMETRY_DISABLED = "1"
   $env:DO_NOT_TRACK = "1"
-  Write-Host "  ✓ Set User environment ORCA_TELEMETRY_DISABLED=1 and DO_NOT_TRACK=1." -ForegroundColor Green
+  Write-Host "  ✓ Set User environment ORCA_TELEMETRY_DISABLED=1 and DO_NOT_TRACK=1 (official sign-in allowed; telemetry hard-blocked)." -ForegroundColor Green
 
   $orcaExe = Get-Command orca -ErrorAction SilentlyContinue
   $orcaLocalExe = Join-Path $env:LOCALAPPDATA "Programs\Orca\Orca.exe"
@@ -248,7 +249,8 @@ if ($controlPlane -eq "orca" -or $controlPlane -eq "both") {
     }
   } else {
     Write-Host "  • Download official Orca Desktop installer from: https://github.com/stablyai/orca/releases" -ForegroundColor Yellow
-    Write-Host "  • Zero-cloud default: leave 'orca auth status' signed out; rely on local 'gh'/'glab' CLIs (add internal Git hosts to NO_PROXY)." -ForegroundColor DarkGray
+    Write-Host "  • Privacy & proxy defaults: official Orca account sign-in is allowed while telemetry remains hard-blocked; rely on local 'gh'/'glab' CLIs (add .ts.net and internal Git hosts like git.internal.example to NO_PROXY)." -ForegroundColor DarkGray
+    Write-Host "  • Multi-device default: set mobilePairingConnectionMode='local-only' (custom address null) so Orca prefers Tailscale/LAN (100.x.y.z) over Orca Relay." -ForegroundColor DarkGray
     Write-Host "  • Curated global skills (no separate browser install needed): orca skills install --skill=orca-cli --skill=orca-computer-use --skill=orchestration --skill=orca-emulator --skill=orca-emulator-android" -ForegroundColor DarkGray
     $openOrca = Read-Host "  Open https://github.com/stablyai/orca/releases in browser now? [y/N]"
     if ($openOrca -match '^[Yy]') {
@@ -324,6 +326,7 @@ Set-Content -Path (Join-Path $SecretsDir "bootstrap.env") -Encoding UTF8 -Value 
 Read-Host "  Press Enter to run Stage 6 Convergence & Outside Judge Probe" | Out-Null
 
 # ── Stage 8/8 (Stage 6): Ansible IaC Convergence, Judge Probe & Self-Ejection ─
+$proxyEnable = (-not [string]::IsNullOrWhiteSpace($proxyUrl)) -and ($proxyUrl -ne "none")
 Write-Stage 8 $TotalStages "Stage 6 · Ansible IaC Convergence, Outside Judge Verification & Self-Ejection"
 $hostVarsDir = Join-Path $OpsDir "host_vars"
 New-Item -ItemType Directory -Force -Path $hostVarsDir | Out-Null
@@ -340,6 +343,9 @@ Set-Content -Path (Join-Path $hostVarsDir "local-workstation.yml") -Encoding UTF
   "workstation_tailscale_ipv4: `"$tsIp`"",
   "orca_bind_mode: `"loopback`"",
   "orca_listen_port: 6867",
+  "orca_desktop_proxy_enable: $($proxyEnable.ToString().ToLowerInvariant())",
+  "orca_server_proxy_enable: $($proxyEnable.ToString().ToLowerInvariant())",
+  "orca_mobile_pairing_connection_mode: `"local-only`"",
   "paseo_mobile_connect_mode: `"$mode`"",
   "paseo_tailscale_ipv4: `"$tsIp`"",
   "paseo_listen_port: 6768"

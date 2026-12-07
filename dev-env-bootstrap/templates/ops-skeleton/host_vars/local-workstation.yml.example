@@ -7,6 +7,9 @@ ops_enable_paseo_daemon: false
 
 orca_bind_mode: "loopback"
 orca_listen_port: 6867
+orca_desktop_proxy_enable: true
+orca_server_proxy_enable: true
+orca_mobile_pairing_connection_mode: "local-only"
 orca_terminal_memory_max: ""
 
 paseo_mobile_connect_mode: "tailscale"

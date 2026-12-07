@@ -92,7 +92,7 @@
 
 ## 安装
 
-[Codex](https://developers.openai.com/codex/build-skills)、[Pi](https://github.com/earendil-works/pi/blob/main/packages/coding-agent/docs/skills.md) 和 [OpenCode](https://opencode.ai/docs/skills/) 读取 `~/.agents/skills`；[Claude Code](https://code.claude.com/docs/en/agent-sdk/skills) 读取 `~/.claude/skills`；CodeBuddy Code 读取 `~/.codebuddy/skills`。使用 Orca 时，建议通过 `orca-ide skills install` 全局精简安装 5 项核心官方内置技能（`orca-cli`、`orca-computer-use`、`orchestration`、`orca-emulator`、`orca-emulator-android`，原样保留官方触发词、不装 Jira/Linear/插件等冗余项；Orca 内置浏览器无需单独安装，由 `orca-cli` 驱动）。
+[Codex](https://developers.openai.com/codex/build-skills)、[Pi](https://github.com/earendil-works/pi/blob/main/packages/coding-agent/docs/skills.md) 和 [OpenCode](https://opencode.ai/docs/skills/) 读取 `~/.agents/skills`；[Claude Code](https://code.claude.com/docs/en/agent-sdk/skills) 读取 `~/.claude/skills`；CodeBuddy Code 读取 `~/.codebuddy/skills`。使用 Orca 时，Linux 桌面端优先部署 `~/.local/opt/orca/orca-linux.AppImage`（经由 `~/.local/bin/orca-desktop-launch` 启动，免 `sudo` 自动更新），保持 `ORCA_TELEMETRY_DISABLED=1` / `DO_NOT_TRACK=1` 同时允许按需登录官方账号，将 `.ts.net` 与 `100.64.0.0/10` 加入 `NO_PROXY`，将 `mobilePairingConnectionMode` 默认设为 `local-only`，并通过 `orca-ide skills install` 全局精简安装 5 项核心官方内置技能（`orca-cli`、`orca-computer-use`、`orchestration`、`orca-emulator`、`orca-emulator-android`，原样保留官方触发词、不装 Jira/Linear/插件等冗余项；Orca 内置浏览器无需单独安装，由 `orca-cli` 驱动）。
 
 ### 新工作站一次性环境自举（可选）
 

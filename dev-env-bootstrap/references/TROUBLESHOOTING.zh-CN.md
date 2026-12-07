@@ -41,7 +41,7 @@
 
 - **故障现象：** `CONTROL_PLANE_CHOICE` 解析为 `orca` 或 `both`，但 `STAGE_5_CONTROL_PLANE` 报 `ERR_ORCA_NOT_INSTALLED`。
 - **恢复步骤：**
-  - 若希望使用 **Orca**，请从 [Orca Releases](https://github.com/stablyai/orca/releases) 安装官方桌面包（Linux 为 `orca-ide`、macOS 为 `Orca.app` 或 Windows 安装包）与/或解压独立无头 `orca-server` 压缩包并链接至 `~/.local/bin/orca-server-cli`，默认保持 `orca auth status` 为 `Not signed in` 以维持零云端本地模式。
+  - 若希望使用 **Orca**，请从 [Orca Releases](https://github.com/stablyai/orca/releases) 安装官方桌面包（Linux 优先下载 `orca-linux.AppImage` 至 `~/.local/opt/orca/orca-linux.AppImage` 并设 `0755` 以实现免 `sudo` 自动更新，macOS 为 `Orca.app`，Windows 用安装包）与/或解压独立无头 `orca-server` 压缩包并链接至 `~/.local/bin/orca-server-cli`；允许按需登录官方 Orca 账号，同时保持 `ORCA_TELEMETRY_DISABLED=1` 与 `DO_NOT_TRACK=1` 关闭遥测。
   - 若确实仅需 **Paseo** 或 **纯 CLI 工作站**，请在 `<WORKSPACE_ROOT>/ops/host_vars/local-workstation.yml` 中设置 `ops_control_plane_choice: "paseo"` 或 `ops_control_plane_choice: "none"`。
 
 ## `ERR_ORCA_LOCK_CONFLICT` — Orca 桌面端与无头服务端争抢 `orcad.lock`
@@ -55,7 +55,17 @@
 
 - **故障现象：** 在 Linux 终端执行 `orca --version` 或 `orca` 时启动的是 GNOME 无障碍屏幕阅读器而非 Orca IDE/Server。
 - **恢复步骤：**
-  - **严禁**替换或覆盖 `/usr/bin/orca`。桌面端统一使用 `orca-ide`，无头服务端统一通过 `~/.local/bin/orca-server-cli` 调用；无桌面无障碍需求的纯无头主机如确需兼容命令，仅可谨慎提供指向 `orca-server-cli` 的 `/usr/local/bin/orca-ide`。
+  - **严禁**替换或覆盖 `/usr/bin/orca`。桌面端通过 `~/.local/bin/orca-desktop-launch`（`orca-linux.AppImage` / `orca-ide`）启动，无头服务端统一通过 `~/.local/bin/orca-server-cli` 调用；无桌面无障碍需求的纯无头主机如确需兼容命令，仅可谨慎提供指向 `orca-server-cli` 的 `/usr/local/bin/orca-ide`。
+
+## `ERR_ORCA_AUTO_UPDATE_OR_RELAY` — AppImage 自动更新受阻、无头端缺少代理或默认走中继
+
+- **故障现象：** Orca 每次更新提示手工 `sudo apt`（未部署用户可写的 `orca-linux.AppImage`）、桌面端或远端 `orca-server` 检查更新与 Coding Agents（`antigravity` / `agy acp`、`codex`、`claude`）超时，或多端连接默认走 `Orca Relay` 而非 `Tailscale`。
+- **根本原因：** 桌面端仍使用 root 属主的 `.deb`、缺少 `libfuse.so.2` 或 `/etc/apparmor.d/orca-appimage`、`orca-server.service` 或桌面端未注入 `http_proxy` / `https_proxy` / `NO_PROXY` / `NODE_USE_ENV_PROXY=1`，或 `profile-state.db` 中的 `mobilePairingConnectionMode` 仍为 `automatic`。
+- **精确修复：**
+  1. 将官方 AppImage 部署至用户可写路径 `~/.local/opt/orca/orca-linux.AppImage`（`0755`），安装 `libfuse2t64`（或 `libfuse2`），当 `apparmor_restrict_unprivileged_userns=1` 时配置 `/etc/apparmor.d/orca-appimage`，并在 `orca-server.service` 中设置 `ORCA_SERVE_APPIMAGE`。
+  2. 为桌面端（`~/.local/bin/orca-desktop-launch` 探测代理连通后 fail-open 注入）与 `orca-server.service` 注入 `http_proxy` / `https_proxy` / `NO_PROXY`（包含 `100.64.0.0/10`、`.ts.net` 与内部 Git 域名如 `git.internal.example`）以及 `NODE_USE_ENV_PROXY=1`，确保 `agy acp` 与自动更新恢复。
+  3. 退出 Orca（确认 `orcad.lock` 已清除）后运行 `orca-set-mobile-connection-mode.py` 将设置收敛为 `local-only`（自定义地址保持 `null`），使客户端优先使用 `100.x.y.z` 而非 `Orca Relay`。
+  4. 对于启用 `--no-pairing` 的服务端，未图形首登的无头 Linux 桌面端需先保留 `DBUS_SESSION_BUS_ADDRESS` 与 `XDG_RUNTIME_DIR` 在 `xvfb-run -a` 下初始化一次 `~/.config/orca`，再于服务端执行 `orca-server-cli pair --address <TAILSCALE_IPV4> --rotate --json` 签发动态配对码，于桌面端执行 `ORCA_USER_DATA_PATH="$HOME/.config/orca" orca-server-cli environment add --name <host> --pairing-code <url> --json` 添加并用 `--environment <host> status --json` 验收。
 
 ## `ERR_PASEO_PROVIDER_MISSING` — 已安装的 Coding Agent 不可用（启用 Paseo 时适用）
 

@@ -311,6 +311,7 @@ EOF
   say "domestic mirrors and LAN/Tailscale traffic on DIRECT routing."
   step "Linux recommendation: ShellCrash (TUN/TProxy rule mode) or v2rayA (port 20171)."
   step "Windows recommendation: v2rayN (enable TUN or 'Allow LAN connections' on port 10809/7890 for WSL2)."
+  step "Recommended NO_PROXY bypass: localhost,127.0.0.1,::1,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,100.64.0.0/10,.ts.net,.local,.cn plus internal Git domains (e.g. git.internal.example)."
   ask PROXY_HTTP_URL "Local HTTP proxy URL for overseas AI traffic (e.g. http://127.0.0.1:7890, or 'none'):"
   PROXY_HTTP_URL="${PROXY_HTTP_URL:-http://127.0.0.1:7890}"
   write_env PROXY_HTTP_URL "$PROXY_HTTP_URL"
@@ -487,6 +488,8 @@ EOF
       ORCA_BIND_MODE="loopback"
     fi
     write_env ORCA_BIND_MODE "$ORCA_BIND_MODE"
+    ORCA_MOBILE_PAIRING_CONNECTION_MODE="local-only"
+    write_env ORCA_MOBILE_PAIRING_CONNECTION_MODE "$ORCA_MOBILE_PAIRING_CONNECTION_MODE"
 
     export ORCA_TELEMETRY_DISABLED=1
     export DO_NOT_TRACK=1
@@ -499,20 +502,82 @@ EOF
       note "Configured ~/.config/environment.d/90-orca-privacy.conf (ORCA_TELEMETRY_DISABLED=1, DO_NOT_TRACK=1)."
     fi
 
-    say "Orca Hardening & Zero-Cloud Defaults:"
-    step "Zero-cloud default: keep 'orca auth status' signed out; rely on local 'gh'/'glab' CLIs (add internal Git domains to NO_PROXY)."
-    step "Linux binary guardrail: NEVER overwrite /usr/bin/orca (GNOME screen reader). Desktop installs as 'orca-ide'; headless server wraps the standalone archive at ~/.local/bin/orca-server-cli."
+    say "Orca Hardening, Privacy & Proxy Defaults:"
+    step "Telemetry hard-blocked: enforce ORCA_TELEMETRY_DISABLED=1 and DO_NOT_TRACK=1 everywhere; official Orca account sign-in is allowed when desired, while local 'gh'/'glab' CLIs handle internal Git remotes (add .ts.net and internal Git domains such as git.internal.example to NO_PROXY)."
+    step "Linux Desktop AppImage (rootless zero-sudo auto-updates): place official orca-linux.AppImage at ~/.local/opt/orca/orca-linux.AppImage (0755, user-owned), ensure libfuse2t64/libfuse2 and /etc/apparmor.d/orca-appimage if kernel.apparmor_restrict_unprivileged_userns=1, and NEVER overwrite /usr/bin/orca (GNOME screen reader)."
     step "Data isolation: Desktop uses ~/.config/orca while headless server uses ORCA_USER_DATA_PATH=${ORCA_USER_DATA_PATH} (KillMode=process), so closing Desktop never stops running agents."
+    step "Multi-device connection default: converge mobilePairingConnectionMode='local-only' (custom address null) so Orca prioritizes Tailscale/LAN (100.x.y.z) instead of Orca Relay."
     step "Curated global skills (official triggers unchanged; built-in browser needs no separate install): install orca-cli, orca-computer-use, orchestration, orca-emulator, and orca-emulator-android globally."
     step "Optional per-worktree hooks: see ${WORKSPACE_ROOT}/ops/templates/orca/orca.yaml.example for setup/archive templates."
 
+    local NO_PROXY_LIST="localhost,127.0.0.1,::1,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,100.64.0.0/10,.ts.net,.local,.cn,npmmirror.com,tsinghua.edu.cn,ustc.edu.cn"
+    if [[ "$(uname -s)" == "Linux" ]]; then
+      mkdir -p "${HOME}/.local/bin" "${HOME}/.local/libexec" "${HOME}/.local/share/applications"
+      cat > "${HOME}/.local/bin/orca-desktop-launch" <<EOF
+#!/usr/bin/env bash
+set -euo pipefail
+export ORCA_TELEMETRY_DISABLED=1
+export DO_NOT_TRACK=1
+EOF
+      if [[ -n "${PROXY_HTTP_URL:-}" && "${PROXY_HTTP_URL}" != "none" ]]; then
+        cat >> "${HOME}/.local/bin/orca-desktop-launch" <<EOF
+if python3 - "${PROXY_HTTP_URL}" <<'PY' >/dev/null 2>&1
+import socket, sys, urllib.parse
+u = urllib.parse.urlparse(sys.argv[1])
+host = u.hostname or "127.0.0.1"
+port = u.port or (443 if u.scheme == "https" else 80)
+with socket.create_connection((host, port), timeout=0.4):
+    pass
+PY
+then
+  export http_proxy="${PROXY_HTTP_URL}"
+  export https_proxy="${PROXY_HTTP_URL}"
+  export HTTP_PROXY="${PROXY_HTTP_URL}"
+  export HTTPS_PROXY="${PROXY_HTTP_URL}"
+  export no_proxy="${NO_PROXY_LIST}"
+  export NO_PROXY="${NO_PROXY_LIST}"
+  export NODE_USE_ENV_PROXY=1
+fi
+EOF
+      fi
+      cat >> "${HOME}/.local/bin/orca-desktop-launch" <<'EOF'
+if [ -x "${HOME}/.local/opt/orca/orca-linux.AppImage" ]; then
+  exec "${HOME}/.local/opt/orca/orca-linux.AppImage" "$@"
+elif [ -x "/usr/bin/orca-ide" ]; then
+  exec /usr/bin/orca-ide "$@"
+fi
+bin_path="$(command -v orca-ide || true)"
+if [ -n "${bin_path}" ] && [ "${bin_path}" != "${BASH_SOURCE[0]}" ]; then
+  exec "${bin_path}" "$@"
+fi
+echo "Orca Desktop binary not found at ${HOME}/.local/opt/orca/orca-linux.AppImage or /usr/bin/orca-ide" >&2
+exit 127
+EOF
+      chmod 0755 "${HOME}/.local/bin/orca-desktop-launch"
+    fi
+
+    local ORCA_APPIMAGE_PATH="${HOME}/.local/opt/orca/orca-linux.AppImage"
     if [[ "$ENABLE_ORCA_DESKTOP" == "true" ]]; then
-      if command -v orca-ide >/dev/null 2>&1 || [[ -d "/Applications/Orca.app" ]]; then
+      if [[ -x "$ORCA_APPIMAGE_PATH" ]] || command -v orca-ide >/dev/null 2>&1 || [[ -d "/Applications/Orca.app" ]]; then
         note "Orca Desktop detected."
+        if [[ "$(uname -s)" == "Linux" ]]; then
+          cat > "${HOME}/.local/share/applications/orca-ide.desktop" <<EOF
+[Desktop Entry]
+Name=Orca
+Comment=AI Coding Workspace
+Exec=${HOME}/.local/bin/orca-desktop-launch %U
+Terminal=false
+Type=Application
+Icon=orca-ide
+Categories=Development;IDE;
+StartupWMClass=Orca
+EOF
+          note "Configured ~/.local/share/applications/orca-ide.desktop -> fail-open orca-desktop-launch."
+        fi
       else
-        warn "Orca Desktop (orca-ide / Orca.app) not detected yet."
-        step "Install official Orca Desktop from https://github.com/stablyai/orca/releases"
-        SKIPPED+=("Install Orca Desktop from https://github.com/stablyai/orca/releases (verify 'orca auth status' stays Not signed in).")
+        warn "Orca Desktop (orca-linux.AppImage / orca-ide / Orca.app) not detected yet."
+        step "Install official orca-linux.AppImage from https://github.com/stablyai/orca/releases to ~/.local/opt/orca/orca-linux.AppImage (chmod 0755) for zero-sudo auto-updates."
+        SKIPPED+=("Install official Orca Desktop (orca-linux.AppImage -> ~/.local/opt/orca/orca-linux.AppImage, mode 0755) from https://github.com/stablyai/orca/releases.")
       fi
     fi
 
@@ -534,6 +599,24 @@ Environment="PATH=${HOME}/.local/bin:/usr/local/bin:/usr/bin:/bin"
 Environment="ORCA_USER_DATA_PATH=${ORCA_USER_DATA_PATH}"
 Environment="ORCA_TELEMETRY_DISABLED=1"
 Environment="DO_NOT_TRACK=1"
+EOF
+      if [[ -n "${PROXY_HTTP_URL:-}" && "${PROXY_HTTP_URL}" != "none" ]]; then
+        cat >> "${HOME}/.config/systemd/user/orca-server.service" <<EOF
+Environment="http_proxy=${PROXY_HTTP_URL}"
+Environment="https_proxy=${PROXY_HTTP_URL}"
+Environment="HTTP_PROXY=${PROXY_HTTP_URL}"
+Environment="HTTPS_PROXY=${PROXY_HTTP_URL}"
+Environment="no_proxy=${NO_PROXY_LIST}"
+Environment="NO_PROXY=${NO_PROXY_LIST}"
+Environment="NODE_USE_ENV_PROXY=1"
+EOF
+      fi
+      if [[ -x "$ORCA_APPIMAGE_PATH" ]]; then
+        cat >> "${HOME}/.config/systemd/user/orca-server.service" <<EOF
+Environment="ORCA_SERVE_APPIMAGE=${ORCA_APPIMAGE_PATH}"
+EOF
+      fi
+      cat >> "${HOME}/.config/systemd/user/orca-server.service" <<EOF
 ExecStart=${ORCA_SERVER_BIN} serve --supervise --no-pairing --bind ${ORCA_BIND_IP} --pairing-address ${ORCA_BIND_IP} --port ${ORCA_LISTEN_PORT} --refuse-public
 Restart=on-failure
 RestartSec=3
@@ -542,6 +625,7 @@ RestartSec=3
 WantedBy=default.target
 EOF
       note "Generated ~/.config/systemd/user/orca-server.service (bind=${ORCA_BIND_IP}:${ORCA_LISTEN_PORT}, --no-pairing --refuse-public)."
+      step "Note: --no-pairing only skips startup offers; mint live per-desktop Tailscale pairing offers with: orca-server-cli pair --address <TAILSCALE_IPV4> --rotate --json"
       if [[ -x "$ORCA_SERVER_BIN" ]] && command -v systemctl >/dev/null 2>&1; then
         if confirm "Reload and start systemd user service (orca-server.service) now?"; then
           systemctl --user daemon-reload && systemctl --user enable --now orca-server.service || warn "systemctl --user orca-server start skipped"
@@ -550,6 +634,18 @@ EOF
         warn "orca-server-cli is not installed yet at ${ORCA_SERVER_BIN}."
         step "Download the standalone orca-server archive from https://github.com/stablyai/orca/releases, link wrapper to ~/.local/bin/orca-server-cli, then run: systemctl --user daemon-reload && systemctl --user enable --now orca-server.service"
         SKIPPED+=("Install standalone orca-server -> ~/.local/bin/orca-server-cli, then enable orca-server.service.")
+      fi
+    fi
+
+    local MODE_HELPER_SRC="${WORKSPACE_ROOT}/ops/roles/orca_server/files/orca-set-mobile-connection-mode.py"
+    if [[ -f "$MODE_HELPER_SRC" ]]; then
+      mkdir -p "${HOME}/.local/libexec"
+      cp "$MODE_HELPER_SRC" "${HOME}/.local/libexec/orca-set-mobile-connection-mode.py"
+      chmod 0755 "${HOME}/.local/libexec/orca-set-mobile-connection-mode.py"
+      if [[ -d "${HOME}/.config/orca/profiles" ]]; then
+        python3 "${HOME}/.local/libexec/orca-set-mobile-connection-mode.py" \
+          --data-root "${HOME}/.config/orca" \
+          --mode "${ORCA_MOBILE_PAIRING_CONNECTION_MODE}" >/dev/null || warn "Could not update Desktop mobilePairingConnectionMode (close Orca first and re-run)"
       fi
     fi
 
@@ -702,6 +798,8 @@ EOF
   # ── Stage 8/8: Ansible IaC Convergence, Outside Judge & Self-Ejection (Stage 6)
   stage "Stage 6 · Ansible IaC Convergence, Outside Judge Probe & Self-Ejection"
   mkdir -p "${WORKSPACE_ROOT}/ops/host_vars"
+  local ORCA_PROXY_ENABLE="false"
+  [[ -n "${PROXY_HTTP_URL:-}" && "${PROXY_HTTP_URL}" != "none" ]] && ORCA_PROXY_ENABLE="true"
   cat > "${WORKSPACE_ROOT}/ops/host_vars/local-workstation.yml" <<EOF
 ---
 # Converged workstation state generated by dev-env-bootstrap
@@ -718,6 +816,9 @@ workstation_tailscale_ipv4: "${TAILSCALE_IPV4}"
 orca_bind_mode: "${ORCA_BIND_MODE}"
 orca_listen_port: ${ORCA_LISTEN_PORT}
 orca_user_data_path: "${ORCA_USER_DATA_PATH}"
+orca_desktop_proxy_enable: ${ORCA_PROXY_ENABLE}
+orca_server_proxy_enable: ${ORCA_PROXY_ENABLE}
+orca_mobile_pairing_connection_mode: "${ORCA_MOBILE_PAIRING_CONNECTION_MODE:-local-only}"
 paseo_mobile_connect_mode: "${MOBILE_CONNECT_MODE}"
 paseo_tailscale_ipv4: "${TAILSCALE_IPV4}"
 paseo_listen_port: ${PASEO_LISTEN_PORT}

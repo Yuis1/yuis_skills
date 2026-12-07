@@ -41,7 +41,7 @@ Read only the section matching the error code emitted by `scripts/env_doctor_pro
 
 - **Symptom:** `STAGE_5_CONTROL_PLANE` fails with `ERR_ORCA_NOT_INSTALLED` while `CONTROL_PLANE_CHOICE` resolves to `orca` or `both`.
 - **Recovery:**
-  - If you want **Orca**, install the official Desktop package (`orca-ide` on Linux, `Orca.app` on macOS, or Windows installer) and/or extract the standalone `orca-server` archive linked at `~/.local/bin/orca-server-cli` from [Orca Releases](https://github.com/stablyai/orca/releases), keeping `orca auth status` as `Not signed in` for zero-cloud local mode.
+  - If you want **Orca**, install the official Desktop package (`orca-linux.AppImage` to `~/.local/opt/orca/orca-linux.AppImage` mode `0755` for zero-`sudo` auto-updates, `Orca.app` on macOS, or Windows installer) and/or extract the standalone `orca-server` archive linked at `~/.local/bin/orca-server-cli` from [Orca Releases](https://github.com/stablyai/orca/releases); optional official Orca sign-in is allowed while telemetry stays disabled via `ORCA_TELEMETRY_DISABLED=1` and `DO_NOT_TRACK=1`.
   - If you intentionally want **Paseo only** or **CLI-only**, set `ops_control_plane_choice: "paseo"` or `ops_control_plane_choice: "none"` in `<WORKSPACE_ROOT>/ops/host_vars/local-workstation.yml`.
 
 ## `ERR_ORCA_LOCK_CONFLICT` — Orca Desktop and Headless Server Contend for `orcad.lock`
@@ -55,7 +55,17 @@ Read only the section matching the error code emitted by `scripts/env_doctor_pro
 
 - **Symptom:** running `orca --version` or launching `orca` on Linux starts the GNOME accessibility screen reader instead of Orca IDE/Server.
 - **Recovery:**
-  - **Never** overwrite `/usr/bin/orca`. Invoke Orca Desktop as `orca-ide` and headless server commands via `~/.local/bin/orca-server-cli`. On headless-only hosts without desktop accessibility, expose `/usr/local/bin/orca-ide` only if needed as a wrapper to `orca-server-cli`.
+  - **Never** overwrite `/usr/bin/orca`. Invoke Orca Desktop via `~/.local/bin/orca-desktop-launch` (`orca-linux.AppImage` / `orca-ide`) and headless server commands via `~/.local/bin/orca-server-cli`. On headless-only hosts without desktop accessibility, expose `/usr/local/bin/orca-ide` only if needed as a wrapper to `orca-server-cli`.
+
+## `ERR_ORCA_AUTO_UPDATE_OR_RELAY` — AppImage Auto-Update Blocked, Agent Proxy Missing, or Relay Selected
+
+- **Symptom:** Orca prompts for manual `sudo apt` updates (`orca-linux.AppImage` absent or not writable), update checks or Coding Agents (`antigravity` / `agy acp`, `codex`, `claude`) time out in Desktop or remote `orca-server`, or multi-device pairing routes through `Orca Relay` instead of `Tailscale`.
+- **Root Cause:** Desktop was installed as root-owned `.deb`, `libfuse.so.2` or `/etc/apparmor.d/orca-appimage` is missing, `orca-server.service` / Desktop launch lacks `http_proxy` / `https_proxy` / `NO_PROXY` / `NODE_USE_ENV_PROXY=1`, or `profile-state.db` retains `mobilePairingConnectionMode` = `automatic`.
+- **Exact Fix:**
+  1. Place the official AppImage at user-writable `~/.local/opt/orca/orca-linux.AppImage` (`0755`), install `libfuse2t64` (or `libfuse2`), add `/etc/apparmor.d/orca-appimage` when `apparmor_restrict_unprivileged_userns=1`, and set `ORCA_SERVE_APPIMAGE` in `orca-server.service`.
+  2. Inject fail-open proxy checking (`~/.local/bin/orca-desktop-launch`) and `http_proxy` / `https_proxy` / `NO_PROXY` (`100.64.0.0/10`, `.ts.net`, internal Git domains such as `git.internal.example`) + `NODE_USE_ENV_PROXY=1` into both Desktop and `orca-server.service` so `agy acp` and update checks work.
+  3. Close Orca (confirm `orcad.lock` is gone) and run `orca-set-mobile-connection-mode.py` to set `local-only` (keeping custom address `null`), preferring `100.x.y.z` over `Orca Relay`.
+  4. On `--no-pairing` servers, first bootstrap any uninitialized headless Linux desktop once under `xvfb-run -a` preserving `DBUS_SESSION_BUS_ADDRESS` and `XDG_RUNTIME_DIR` (`~/.config/orca`), mint live offers with `orca-server-cli pair --address <TAILSCALE_IPV4> --rotate --json`, register via `ORCA_USER_DATA_PATH="$HOME/.config/orca" orca-server-cli environment add --name <host> --pairing-code <url> --json`, and verify with `--environment <host> status --json`.
 
 ## `ERR_PASEO_PROVIDER_MISSING` — Installed Coding Agent Unavailable (Applies When Paseo Is Enabled)
 

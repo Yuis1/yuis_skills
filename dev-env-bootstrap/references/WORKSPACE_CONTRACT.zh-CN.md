@@ -35,10 +35,10 @@
 
 ### 全局工具链与二进制落位规范
 
-- **用户级 CLI 二进制：** `~/.local/bin`（在交互式 Shell、`orca-server.service` 与可选 `paseo.service` systemd 单元的 `PATH` 中置于首位；统一存放 `orca-server-cli`、可选 `paseo`、`codex`、`claude`、`pi`、`agy`、`opencode`、`browse`、`codebuddy`、`uv`、`dcg`）。Linux 桌面环境下保留 `/usr/bin/orca`（GNOME 屏幕阅读器）不被覆盖，桌面端通过 `orca-ide` 启动。
+- **用户级 CLI 二进制与桌面包装入口：** `~/.local/bin`（在交互式 Shell、`orca-server.service` 与可选 `paseo.service` systemd 单元的 `PATH` 中置于首位；统一存放 `orca-server-cli`、`orca-desktop-launch`、可选 `paseo`、`codex`、`claude`、`pi`、`agy`、`opencode`、`browse`、`codebuddy`、`uv`、`dcg`），配合用户可写的 `~/.local/opt/orca/orca-linux.AppImage`（`0755`，实现 Linux 桌面端免 `sudo` 自动更新）以及用于 SQLite 设置收敛的 `~/.local/libexec/orca-set-mobile-connection-mode.py`。Linux 桌面环境下保留 `/usr/bin/orca`（GNOME 屏幕阅读器）不被覆盖，桌面端经由 `~/.local/bin/orca-desktop-launch`（`orca-ide.desktop`）启动。
 - **用户级 npm 前缀：** `~/.local`（`npm config set prefix ~/.local`），彻底告别 `sudo npm install -g` 带来的权限污染。
 - **重型公用 SDK：** `/opt/<sdk>`（如 `/opt/flutter`、`/opt/nodejs`，赋予开发者用户组写权限）或 `~/.local/share/<sdk>`——严禁将 SDK 或持久化缓存放在 `/tmp` 下。
-- **Orca 无头数据隔离与全局精简技能：** 通过 `ORCA_USER_DATA_PATH` 将无头 `orca-server` 状态隔离存放在 `~/.local/share/orca-server`（`0700`），与桌面端 `~/.config/orca` 物理分离；通过 `skills install` 原样全局精简安装 5 项核心官方内置技能（含内置浏览器驱动且无需另装浏览器的 `orca-cli`，以及 `orca-computer-use`、`orchestration`、`orca-emulator`、`orca-emulator-android`），其余 Jira/Linear/VM/插件技能保持不装；`ops/templates/orca/orca.yaml.example` 保留作可选工作树初始化与归档钩子模板。
+- **Orca 无头数据隔离、隐私策略与全局精简技能：** 通过 `ORCA_USER_DATA_PATH` 将无头 `orca-server` 状态隔离存放在 `~/.local/share/orca-server`（`0700`），与桌面端 `~/.config/orca` 物理分离；注入 `ORCA_SERVE_APPIMAGE=~/.local/opt/orca/orca-linux.AppImage`，同时向桌面端与 `orca-server.service` 注入 fail-open 代理、`NODE_USE_ENV_PROXY=1` 及包含 `100.64.0.0/10`/`.ts.net`/内部 Git 域名的 `NO_PROXY`；强制开启 `ORCA_TELEMETRY_DISABLED=1` 与 `DO_NOT_TRACK=1`（允许按需登录官方 Orca 账号），并将 `mobilePairingConnectionMode` 收敛为 `local-only`（`mobilePairingCustomAddress` 保持 `null`）。通过 `skills install` 原样全局精简安装 5 项核心官方内置技能（含内置浏览器驱动且无需另装浏览器的 `orca-cli`，以及 `orca-computer-use`、`orchestration`、`orca-emulator`、`orca-emulator-android`），其余 Jira/Linear/VM/插件技能保持不装；`ops/templates/orca/orca.yaml.example` 保留作可选工作树初始化与归档钩子模板。
 
 ## 2. 绿地工程启动目录契约
 
