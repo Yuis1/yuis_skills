@@ -53,6 +53,7 @@ orca_server_cli_path: "{{ ansible_facts.user_dir }}/.local/bin/orca-server-cli"
 orca_desktop_proxy_enable: false
 orca_server_proxy_enable: false
 orca_mobile_pairing_connection_mode: "local-only"
+orca_desktop_default_runtime_environment_name: ""
 orca_terminal_memory_max: ""
 orca_install_global_skills: true
 orca_global_skills:

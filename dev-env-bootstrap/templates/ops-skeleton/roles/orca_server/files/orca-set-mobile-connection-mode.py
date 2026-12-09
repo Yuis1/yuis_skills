@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Atomically converge Orca profile mobilePairingConnectionMode in SQLite."""
+"""Atomically converge Orca profile settings (mobile mode, default runtime host) in SQLite."""
 import argparse
 import hashlib
 import json
@@ -41,6 +41,32 @@ def load_verified_settings(con: sqlite3.Connection, db_path: Path) -> tuple[dict
     if not isinstance(parsed, dict):
         raise ValueError(f"{db_path}: settings payload is not a JSON object")
     return parsed, payload
+
+
+def resolve_default_environment_id(
+    data_root: Path, env_name: str | None, env_id: str | None
+) -> tuple[str | None, str]:
+    """Resolve target activeRuntimeEnvironmentId from explicit ID or paired environments file."""
+    if env_id:
+        return env_id, "explicit"
+    if not env_name:
+        return None, "disabled"
+    env_file = data_root / "orca-environments.json"
+    if not env_file.is_file():
+        return None, "not-paired"
+    try:
+        raw = json.loads(env_file.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        raise ValueError(f"{env_file}: invalid JSON: {exc}") from exc
+    envs = raw.get("environments") if isinstance(raw, dict) else None
+    if not isinstance(envs, list):
+        return None, "not-paired"
+    for entry in envs:
+        if isinstance(entry, dict) and entry.get("name") == env_name:
+            resolved = entry.get("id")
+            if isinstance(resolved, str) and resolved:
+                return resolved, "resolved"
+    return None, "not-paired"
 
 
 def check_active_lock(data_root: Path) -> None:
@@ -90,7 +116,9 @@ def get_max_revision(con: sqlite3.Connection) -> int:
     return max_rev
 
 
-def update_db_mode(db_path: Path, target_mode: str) -> tuple[bool, int | None]:
+def update_db_settings(
+    db_path: Path, target_mode: str | None, target_env_id: str | None
+) -> tuple[bool, int | None]:
     con = sqlite3.connect(str(db_path), isolation_level=None, timeout=10.0)
     try:
         con.execute("BEGIN IMMEDIATE")
@@ -98,11 +126,19 @@ def update_db_mode(db_path: Path, target_mode: str) -> tuple[bool, int | None]:
         if settings is None:
             con.execute("ROLLBACK")
             return False, None
-        if settings.get("mobilePairingConnectionMode") == target_mode:
+
+        dirty = False
+        if target_mode is not None and settings.get("mobilePairingConnectionMode") != target_mode:
+            settings["mobilePairingConnectionMode"] = target_mode
+            dirty = True
+        if target_env_id is not None and settings.get("activeRuntimeEnvironmentId") != target_env_id:
+            settings["activeRuntimeEnvironmentId"] = target_env_id
+            dirty = True
+
+        if not dirty:
             con.execute("ROLLBACK")
             return False, None
 
-        settings["mobilePairingConnectionMode"] = target_mode
         new_payload = json.dumps(settings, separators=(",", ":"), ensure_ascii=False)
         new_hash = compute_sha256(new_payload)
         new_rev = get_max_revision(con) + 1
@@ -141,9 +177,17 @@ def main() -> int:
     parser.add_argument("--data-root", required=True, help="Orca data root directory")
     parser.add_argument(
         "--mode",
-        required=True,
         choices=("local-only", "automatic"),
         help="Target mobilePairingConnectionMode value",
+    )
+    env_group = parser.add_mutually_exclusive_group()
+    env_group.add_argument(
+        "--default-environment-name",
+        help="Paired environment name in orca-environments.json to set as activeRuntimeEnvironmentId",
+    )
+    env_group.add_argument(
+        "--default-environment-id",
+        help="Explicit environment ID to set as activeRuntimeEnvironmentId",
     )
     parser.add_argument(
         "--check",
@@ -152,15 +196,28 @@ def main() -> int:
     )
     args = parser.parse_args()
 
+    if not args.mode and not args.default_environment_name and not args.default_environment_id:
+        parser.error("at least one of --mode, --default-environment-name, or --default-environment-id is required")
+
     data_root = Path(os.path.expanduser(args.data_root))
+    target_env_id, default_env_status = resolve_default_environment_id(
+        data_root, args.default_environment_name, args.default_environment_id
+    )
+
     profiles_dir = data_root / "profiles"
     if not profiles_dir.is_dir():
-        print(json.dumps({"changed": False, "needs_change": False, "profiles": []}))
+        out = {"changed": False, "needs_change": False, "profiles": []}
+        if args.default_environment_name or args.default_environment_id:
+            out["default_environment_status"] = default_env_status
+        print(json.dumps(out))
         return 0
 
     db_paths = sorted(profiles_dir.glob("*/profile-state.db"))
     if not db_paths:
-        print(json.dumps({"changed": False, "needs_change": False, "profiles": []}))
+        out = {"changed": False, "needs_change": False, "profiles": []}
+        if args.default_environment_name or args.default_environment_id:
+            out["default_environment_status"] = default_env_status
+        print(json.dumps(out))
         return 0
 
     profiles_report: list[dict] = []
@@ -179,31 +236,47 @@ def main() -> int:
             continue
 
         current_mode = settings.get("mobilePairingConnectionMode")
-        if current_mode == args.mode:
-            profiles_report.append(
-                {"profile": profile_name, "status": "ok", "mode": current_mode}
-            )
+        current_env_id = settings.get("activeRuntimeEnvironmentId")
+        mode_needs = bool(args.mode and current_mode != args.mode)
+        env_needs = bool(target_env_id and current_env_id != target_env_id)
+
+        if not mode_needs and not env_needs:
+            entry = {
+                "profile": profile_name,
+                "status": "ok",
+                "mode": current_mode,
+                "activeRuntimeEnvironmentId": current_env_id,
+            }
+            if args.default_environment_name or args.default_environment_id:
+                entry["default_environment_status"] = default_env_status
+            profiles_report.append(entry)
         else:
-            profiles_report.append(
-                {
-                    "profile": profile_name,
-                    "status": "needs-change" if args.check else "pending",
-                    "current_mode": current_mode,
-                    "target_mode": args.mode,
-                }
-            )
+            entry = {
+                "profile": profile_name,
+                "status": "needs-change" if args.check else "pending",
+                "mode": current_mode,
+                "activeRuntimeEnvironmentId": current_env_id,
+            }
+            if mode_needs:
+                entry["current_mode"] = current_mode
+                entry["target_mode"] = args.mode
+            if env_needs:
+                entry["current_activeRuntimeEnvironmentId"] = current_env_id
+                entry["target_activeRuntimeEnvironmentId"] = target_env_id
+            if args.default_environment_name or args.default_environment_id:
+                entry["default_environment_status"] = default_env_status
+            profiles_report.append(entry)
             to_update.append(db_path)
 
     if args.check or not to_update:
-        print(
-            json.dumps(
-                {
-                    "changed": False,
-                    "needs_change": bool(to_update),
-                    "profiles": profiles_report,
-                }
-            )
-        )
+        out = {
+            "changed": False,
+            "needs_change": bool(to_update),
+            "profiles": profiles_report,
+        }
+        if args.default_environment_name or args.default_environment_id:
+            out["default_environment_status"] = default_env_status
+        print(json.dumps(out))
         return 0
 
     check_active_lock(data_root)
@@ -213,23 +286,26 @@ def main() -> int:
         if entry.get("status") != "pending":
             continue
         db_path = profiles_dir / entry["profile"] / "profile-state.db"
-        did_change, new_rev = update_db_mode(db_path, args.mode)
+        did_change, new_rev = update_db_settings(db_path, args.mode, target_env_id)
         if did_change:
             actually_changed = True
             entry["status"] = "updated"
             entry["revision"] = new_rev
+            if args.mode:
+                entry["mode"] = args.mode
+            if target_env_id:
+                entry["activeRuntimeEnvironmentId"] = target_env_id
         else:
             entry["status"] = "ok"
 
-    print(
-        json.dumps(
-            {
-                "changed": actually_changed,
-                "needs_change": False,
-                "profiles": profiles_report,
-            }
-        )
-    )
+    out = {
+        "changed": actually_changed,
+        "needs_change": False,
+        "profiles": profiles_report,
+    }
+    if args.default_environment_name or args.default_environment_id:
+        out["default_environment_status"] = default_env_status
+    print(json.dumps(out))
     return 0
 
 

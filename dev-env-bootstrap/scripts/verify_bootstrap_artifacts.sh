@@ -74,6 +74,45 @@ con.close()
 assert json.loads(new_payload)["mobilePairingConnectionMode"] == "local-only"
 assert rev == 6 and meta_rev == "6"
 assert hashlib.sha256(new_payload.encode("utf-8")).hexdigest() == stored_hash
+
+not_paired = json.loads(subprocess.check_output([
+    sys.executable, helper, "--data-root", str(root), "--mode", "local-only",
+    "--default-environment-name", "ws-primary", "--check"
+], text=True))
+assert not_paired["needs_change"] is False and not_paired["default_environment_status"] == "not-paired", not_paired
+
+(root / "orca-environments.json").write_text(
+    json.dumps({"environments": [{"id": "env-uuid-1111", "name": "ws-primary"}]}),
+    encoding="utf-8",
+)
+chk_env = json.loads(subprocess.check_output([
+    sys.executable, helper, "--data-root", str(root), "--mode", "local-only",
+    "--default-environment-name", "ws-primary", "--check"
+], text=True))
+assert chk_env["needs_change"] is True and chk_env["default_environment_status"] == "resolved", chk_env
+
+apply_env = json.loads(subprocess.check_output([
+    sys.executable, helper, "--data-root", str(root), "--mode", "local-only",
+    "--default-environment-name", "ws-primary"
+], text=True))
+assert apply_env["changed"] is True and apply_env["profiles"][0]["revision"] == 7, apply_env
+assert apply_env["profiles"][0]["activeRuntimeEnvironmentId"] == "env-uuid-1111", apply_env
+
+chk_env2 = json.loads(subprocess.check_output([
+    sys.executable, helper, "--data-root", str(root), "--mode", "local-only",
+    "--default-environment-name", "ws-primary", "--check"
+], text=True))
+assert chk_env2["needs_change"] is False, chk_env2
+
+con = sqlite3.connect(str(db_path))
+new_payload, rev, stored_hash = con.execute("SELECT payload, revision, content_hash FROM profile_state_documents WHERE domain='settings'").fetchone()
+meta_rev = con.execute("SELECT value FROM profile_state_meta WHERE key='revision'").fetchone()[0]
+con.close()
+parsed = json.loads(new_payload)
+assert parsed["mobilePairingConnectionMode"] == "local-only"
+assert parsed["activeRuntimeEnvironmentId"] == "env-uuid-1111"
+assert rev == 7 and meta_rev == "7"
+assert hashlib.sha256(new_payload.encode("utf-8")).hexdigest() == stored_hash
 PY
 echo "OK: orca-set-mobile-connection-mode.py passed clean-room SQLite convergence simulation."
 

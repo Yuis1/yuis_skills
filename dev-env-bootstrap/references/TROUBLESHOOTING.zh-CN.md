@@ -60,12 +60,22 @@
 ## `ERR_ORCA_AUTO_UPDATE_OR_RELAY` — AppImage 自动更新受阻、无头端缺少代理或默认走中继
 
 - **故障现象：** Orca 每次更新提示手工 `sudo apt`（未部署用户可写的 `orca-linux.AppImage`）、桌面端或远端 `orca-server` 检查更新与 Coding Agents（`antigravity` / `agy acp`、`codex`、`claude`）超时，或多端连接默认走 `Orca Relay` 而非 `Tailscale`。
-- **根本原因：** 桌面端仍使用 root 属主的 `.deb`、缺少 `libfuse.so.2` 或 `/etc/apparmor.d/orca-appimage`、`orca-server.service` 或桌面端未注入 `http_proxy` / `https_proxy` / `NO_PROXY` / `NODE_USE_ENV_PROXY=1`，或 `profile-state.db` 中的 `mobilePairingConnectionMode` 仍为 `automatic`。
+- **根本原因：** 桌面端仍使用 root 属主的 `.deb`、缺少 `libfuse.so.2`、`libsecret-tools`（`secret-tool`）或 `/etc/apparmor.d/orca-appimage`、`orca-server.service` 或桌面端未注入 `http_proxy` / `https_proxy` / `NO_PROXY` / `NODE_USE_ENV_PROXY=1`，或 `profile-state.db` 中的 `mobilePairingConnectionMode` 仍为 `automatic`。
 - **精确修复：**
-  1. 将官方 AppImage 部署至用户可写路径 `~/.local/opt/orca/orca-linux.AppImage`（`0755`），安装 `libfuse2t64`（或 `libfuse2`），当 `apparmor_restrict_unprivileged_userns=1` 时配置 `/etc/apparmor.d/orca-appimage`，并在 `orca-server.service` 中设置 `ORCA_SERVE_APPIMAGE`。
+  1. 将官方 AppImage 部署至用户可写路径 `~/.local/opt/orca/orca-linux.AppImage`（`0755`），安装 `libfuse2t64`（或 `libfuse2`）与 `libsecret-tools`，当 `apparmor_restrict_unprivileged_userns=1` 时配置 `/etc/apparmor.d/orca-appimage`，并在 `orca-server.service` 中设置 `ORCA_SERVE_APPIMAGE`。
   2. 为桌面端（`~/.local/bin/orca-desktop-launch` 探测代理连通后 fail-open 注入）与 `orca-server.service` 注入 `http_proxy` / `https_proxy` / `NO_PROXY`（包含 `100.64.0.0/10`、`.ts.net` 与内部 Git 域名如 `git.internal.example`）以及 `NODE_USE_ENV_PROXY=1`，确保 `agy acp` 与自动更新恢复。
-  3. 退出 Orca（确认 `orcad.lock` 已清除）后运行 `orca-set-mobile-connection-mode.py` 将设置收敛为 `local-only`（自定义地址保持 `null`），使客户端优先使用 `100.x.y.z` 而非 `Orca Relay`。
+  3. 清理本地桌面仓库与本地配置（在临时回环 `orca-ide serve` 下执行 `project setup-delete` / `project remove` 并等待 `3s` 防抖落盘），退出 Orca（确认 `orcad.lock` 已清除）后运行 `orca-set-mobile-connection-mode.py` 传入 `--mode local-only`（自定义地址保持 `null`，使客户端优先使用 `100.x.y.z` 而非 `Orca Relay`）与 `--default-environment-name <host>`（固定 `activeRuntimeEnvironmentId`）。
   4. 对于启用 `--no-pairing` 的服务端，未图形首登的无头 Linux 桌面端需先保留 `DBUS_SESSION_BUS_ADDRESS` 与 `XDG_RUNTIME_DIR` 在 `xvfb-run -a` 下初始化一次 `~/.config/orca`，再于服务端执行 `orca-server-cli pair --address <TAILSCALE_IPV4> --rotate --json` 签发动态配对码，于桌面端执行 `ORCA_USER_DATA_PATH="$HOME/.config/orca" orca-server-cli environment add --name <host> --pairing-code <url> --json` 添加并用 `--environment <host> status --json` 验收。
+
+## `ERR_ORCA_THIN_CLIENT_OR_AGENT_ADOPT` — Antigravity 密钥环失败、Fence-1 导入冲突或双环境漂移
+
+- **故障现象：** Antigravity（`agy`）在 Orca 内报账号与密钥环错误（`accounts.antigravityReadCurrent` / `accounts.antigravityList`）、导入历史对话触发 Fence-1 `agent_session_provider_handle_invalid`、`codebuddy` 历史导入返回 `structured_agent_session_unsupported`（`hostUnsupported`）、桌面端默认回到 `Local Linux`（`~/.config/orca`）而非本机 `orca-server`，或手机进入单一桌面主机后出现重复嵌套的多机项目视图且桌面端监听在 `0.0.0.0:6768`。
+- **根本原因：** Linux 主机缺少 `libsecret-tools`（`secret-tool`），经由 Unix Socket 调用 `agentSession.create` 时缺少 `clientCapabilities`（导致直接触发 Fence-1 启动而非 `atRest` 纳管），提供方声明 `transcriptImport: null`（`codebuddy`），未将 `activeRuntimeEnvironmentId` 固定到本机已配对 `orca-server`，或手机错误配对至桌面端（`~/.config/orca`）——触发 `pairingReach == "network"` 放宽监听至 `0.0.0.0:6768` 及 `mobile.desktop-relay.v1` / `pairing.delegatedMobileDevice.sync`（`parentDeviceId`）中继广播（且经桌面端提权的移动设备仍带有 `forkedFrom`，在清理桌面端设备时会被 `revokeDevicesNow` 级联吊销）。
+- **恢复步骤：**
+  1. 在所有 Linux 桌面端与 `orca-server` 主机安装 `libsecret-tools`，确认 `command -v secret-tool` 成功返回。
+  2. 迁移外部智能体历史对话时，经由 E2EE WebSocket（在 `e2ee_auth` 声明包含 `agentSession.create.message.v1` 的 `clientCapabilities`）接入并以 `atRest`（`runtimeFence == 1`）模式落盘，避免冲突；遇到声明 `transcriptImport: null` 的提供方（`codebuddy`）直接跳过而非强行绕过上游限制。
+  3. 保持桌面端（`~/.config/orca`）为 `0` 本地仓库与 `0` 本地对话，将本机 `orca-server` 通过 Tailscale（`100.x.y.z:6867`）配对接入桌面端，并配置 `orca_desktop_default_runtime_environment_name`（`--default-environment-name`），使桌面端即便在界面仍展示 `Local Linux` 的情况下仍默认连接 `orca-server`。
+  4. 若手机误连至桌面端（出现 `0.0.0.0:6768` 或主机嵌套），在手机端删除旧桌面连接，清理桌面 `~/.config/orca/orca-devices.json` 中活跃的 `pairingReach == "network"` 设备并重启桌面端收回 `127.0.0.1`，随后直接在各台 `orca-server` 运行 `orca-server-cli pair --mobile --address <TAILSCALE_IPV4>` 重新扫码直连（严禁经 `pairing.delegatedMobileDevice.createOffer` 提权）。
 
 ## `ERR_PASEO_PROVIDER_MISSING` — 已安装的 Coding Agent 不可用（启用 Paseo 时适用）
 

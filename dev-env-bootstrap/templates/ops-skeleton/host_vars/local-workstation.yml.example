@@ -10,6 +10,7 @@ orca_listen_port: 6867
 orca_desktop_proxy_enable: true
 orca_server_proxy_enable: true
 orca_mobile_pairing_connection_mode: "local-only"
+orca_desktop_default_runtime_environment_name: ""
 orca_terminal_memory_max: ""
 
 paseo_mobile_connect_mode: "tailscale"

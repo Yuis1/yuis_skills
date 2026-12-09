@@ -89,7 +89,7 @@
     - "{{ ansible_facts.user_dir }}/.local/share/applications"
   when: ansible_facts.system | default('Linux') == 'Linux'
 
-- name: Check libfuse.so.2 and AppArmor userns prerequisites for AppImage desktop installs
+- name: Check libfuse.so.2, AppArmor userns, and secret-tool prerequisites for Linux desktop installs
   ansible.builtin.command:
     argv:
       - sh
@@ -100,7 +100,9 @@
         userns_restricted=$(cat /proc/sys/kernel/apparmor_restrict_unprivileged_userns 2>/dev/null || echo 0);
         apparmor_ok=1;
         if [ "$userns_restricted" = "1" ] && [ ! -f /etc/apparmor.d/orca-appimage ]; then apparmor_ok=0; fi;
-        echo "fuse_ok=$fuse_ok apparmor_ok=$apparmor_ok userns_restricted=$userns_restricted"
+        secret_tool_ok=0;
+        if command -v secret-tool >/dev/null 2>&1; then secret_tool_ok=1; fi;
+        echo "fuse_ok=$fuse_ok apparmor_ok=$apparmor_ok secret_tool_ok=$secret_tool_ok userns_restricted=$userns_restricted"
   register: orca_appimage_prereq_probe
   changed_when: false
   failed_when: false
@@ -108,17 +110,17 @@
     - ansible_facts.system | default('Linux') == 'Linux'
     - orca_appimage_stat.stat.exists | default(false)
 
-- name: Emit remediation notice if AppImage FUSE2 or AppArmor profile is missing
+- name: Emit remediation notice if AppImage FUSE2, AppArmor profile, or secret-tool is missing
   ansible.builtin.debug:
     msg: >-
-      AppImage runtime prerequisite incomplete ({{ orca_appimage_prereq_probe.stdout | default('') }}).
-      Ensure libfuse2t64 (or libfuse2) is installed and create /etc/apparmor.d/orca-appimage
+      Linux Orca desktop prerequisite incomplete ({{ orca_appimage_prereq_probe.stdout | default('') }}).
+      Ensure libfuse2t64 (or libfuse2) and libsecret-tools (secret-tool) are installed and create /etc/apparmor.d/orca-appimage
       (abi <abi/4.0>, profile orca-appimage "{{ orca_desktop_appimage_path }}" flags=(unconfined) { userns, })
       if kernel.apparmor_restrict_unprivileged_userns=1.
   when:
     - ansible_facts.system | default('Linux') == 'Linux'
     - orca_appimage_stat.stat.exists | default(false)
-    - "'fuse_ok=0' in (orca_appimage_prereq_probe.stdout | default('')) or 'apparmor_ok=0' in (orca_appimage_prereq_probe.stdout | default(''))"
+    - "'fuse_ok=0' in (orca_appimage_prereq_probe.stdout | default('')) or 'apparmor_ok=0' in (orca_appimage_prereq_probe.stdout | default('')) or 'secret_tool_ok=0' in (orca_appimage_prereq_probe.stdout | default(''))"
 
 - name: Deploy fail-open Orca Desktop launcher wrapper (telemetry blocked, proxy checked when enabled)
   ansible.builtin.copy:
@@ -187,17 +189,27 @@
     mode: "0755"
   when: ansible_facts.system | default('Linux') == 'Linux'
 
-- name: Check Orca Desktop profile mobilePairingConnectionMode in SQLite
+- name: Check Orca Desktop profile mobilePairingConnectionMode and default runtime host in SQLite
   tags: [orca_mobile_mode]
+  vars:
+    _orca_desktop_sqlite_argv: >-
+      {{
+        [
+          'python3',
+          ansible_facts.user_dir ~ '/.local/libexec/orca-set-mobile-connection-mode.py',
+          '--data-root',
+          orca_desktop_user_data_path,
+          '--mode',
+          (orca_mobile_pairing_connection_mode | default('local-only'))
+        ]
+        + (
+            ['--default-environment-name', (orca_desktop_default_runtime_environment_name | default('') | trim)]
+            if ((orca_desktop_default_runtime_environment_name | default('') | trim) | length > 0)
+            else []
+          )
+      }}
   ansible.builtin.command:
-    argv:
-      - python3
-      - "{{ ansible_facts.user_dir }}/.local/libexec/orca-set-mobile-connection-mode.py"
-      - --data-root
-      - "{{ orca_desktop_user_data_path }}"
-      - --mode
-      - "{{ orca_mobile_pairing_connection_mode | default('local-only') }}"
-      - --check
+    argv: "{{ _orca_desktop_sqlite_argv + ['--check'] }}"
   register: orca_desktop_mobile_mode_check
   changed_when: false
   check_mode: false
@@ -205,16 +217,27 @@
     - ansible_facts.system | default('Linux') == 'Linux'
     - not ansible_check_mode
 
-- name: Converge Orca Desktop profile mobilePairingConnectionMode to Tailscale/LAN mode
+- name: Converge Orca Desktop profile mobilePairingConnectionMode and default runtime host
   tags: [orca_mobile_mode]
+  vars:
+    _orca_desktop_sqlite_argv: >-
+      {{
+        [
+          'python3',
+          ansible_facts.user_dir ~ '/.local/libexec/orca-set-mobile-connection-mode.py',
+          '--data-root',
+          orca_desktop_user_data_path,
+          '--mode',
+          (orca_mobile_pairing_connection_mode | default('local-only'))
+        ]
+        + (
+            ['--default-environment-name', (orca_desktop_default_runtime_environment_name | default('') | trim)]
+            if ((orca_desktop_default_runtime_environment_name | default('') | trim) | length > 0)
+            else []
+          )
+      }}
   ansible.builtin.command:
-    argv:
-      - python3
-      - "{{ ansible_facts.user_dir }}/.local/libexec/orca-set-mobile-connection-mode.py"
-      - --data-root
-      - "{{ orca_desktop_user_data_path }}"
-      - --mode
-      - "{{ orca_mobile_pairing_connection_mode | default('local-only') }}"
+    argv: "{{ _orca_desktop_sqlite_argv }}"
   register: orca_desktop_mobile_mode_apply
   changed_when: (orca_desktop_mobile_mode_apply.stdout | from_json).changed | default(false)
   when:
