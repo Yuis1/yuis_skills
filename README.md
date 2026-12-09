@@ -11,7 +11,7 @@ This project distills the practical failure modes encountered while using AI to 
 - **Code decay and phantom compatibility:** giant files, rising cyclomatic complexity, accumulated regexes and patches, speculative abstractions, excessive defensive code, orphaned legacy paths, and building multi-version migration shims (`v1`/`v2`/`v6`) for unreleased green-field software with zero production users
 - **Architectural antipatterns:** overloaded entry points, unclear ownership of business facts, uncontrolled dependency direction, shallow modules, interface drift across parallel teams, and all-at-once refactoring across architectural layers
 - **False completion, verification theatre, and harness quagmires:** softening assertions or injecting skips to fake passing tests, locking volatile copy or bad UX into brittle assertions, obsessing over 0.01% catastrophe scenarios or self-testing mocks while the unmocked end-to-end happy path remains broken, racing transient in-flight UI states, and fighting port collisions or zombie processes in ad-hoc test runners
-- **Context rot, coordination overhead, and governance sprawl:** sprawling multi-hour sessions, unmanaged accumulation of branches and worktrees, orchestrators reduced to communication bottlenecks, and agents burning millions of tokens on nested review ceremonies, closeout manifests, and tracking files without advancing core product code
+- **Context rot, coordination overhead, and governance sprawl:** sprawling multi-hour sessions, unmanaged accumulation of branches and worktrees, orchestrators reduced to communication bottlenecks, orchestrators deferring uncritically to over-conservative reviewers across unbounded review loops, and agents burning millions of tokens on nested review ceremonies, closeout manifests, and tracking files without advancing core product code
 - **Unsystematic feedback:** failing to align before implementation, missing automated architecture and code-quality gates, weak design judgment, and failing to persist bug evidence
 - **Prompt and documentation defects:** constraining frontier models to shallow single-turn tasks, exposing internal reasoning, lacking narrative structure, and using terminology without a shared domain model
 
@@ -28,10 +28,10 @@ The project systematizes those lessons into two layers:
 | Automate architecture rules | [`arch-guard`](arch-guard/SKILL.md) | Design architecture tests, CI Gates, baseline ratchets, and exception handling |
 | Evolve services, data, or protocols | [`arch-evolve`](arch-evolve/SKILL.md) | Analyze architectural quanta and runtime coupling; plan Expand-Contract migrations and irreversible points |
 | Execute cross-module refactoring | [`safe-refactor`](safe-refactor/SKILL.md) | Replace old paths through working vertical slices, retiring intermediate slice branches and worktrees to avoid big-bang accumulation |
-| Accept complex or high-risk work | [`review-evidence`](review-evidence/SKILL.md) | Tier review evidence by risk; freeze candidate versions and produce unified machine manifests without manual copying |
+| Accept complex or high-risk work | [`review-evidence`](review-evidence/SKILL.md) | Tier review evidence by risk; freeze candidate versions, produce unified machine manifests without manual copying, enforce a 2-round review cap, and preserve orchestrator veto over non-blocking scope creep |
 | Determine whether verification truly proves a claim | [`test-evidence`](test-evidence/SKILL.md) | Distinguish behavioral, static, and non-code evidence; enforce preflight probes, happy-path primacy, clean-room ephemeral sandboxes, real-user visual/continuity verification, and invariant test baselines |
 | Develop or improve Agent products | [`agent-dev`](agent-dev/SKILL.md) | Govern Prompts, models, Schemas, tools, orchestration, and evaluations through deterministic tooling and behavioral benchmarks |
-| Organize parallel multi-Agent work and model delegation | [`agent-team`](agent-team/SKILL.md) | Coordinate two-tier domain leads, bounded task contracts, cognitive model assignments, canonical 4-state taskboards, stub-decoupled delivery, and worktree isolation |
+| Organize parallel multi-Agent work and model delegation | [`agent-team`](agent-team/SKILL.md) | Coordinate two-tier domain leads, bounded task contracts, cognitive model assignments with model behavioral counter-bias rules, zero-commit review-spin circuit breakers, canonical 4-state taskboards, stub-decoupled delivery, and worktree isolation |
 | Reframe and rewrite constrained prompts | [`ambitious-prompt-rewrite`](ambitious-prompt-rewrite/SKILL.md) | Elevate routine tasks across altitude, depth, and range into professional, durable directives |
 | Establish, mutate, or govern IaC control planes | [`iac-control-plane`](iac-control-plane/SKILL.md) | Scaffold infrastructure repositories, isolate multi-cloud roots, enforce playbook SSOT and execution boundaries, manage secrets, and govern human-machine co-reading documentation |
 | Initialize a multi-Agent workstation (`bootstrap-only`) | [`dev-env-bootstrap`](dev-env-bootstrap/SKILL.md) | Run a dependency-ordered bootstrap wizard (`Stage 0`–`Stage 6`) for mirrors, split-tunnel proxies, project directory contracts, Coding Agents, optional Orca (recommended) or Paseo control planes, Tailscale/relay pairing, and local Ansible IaC, then self-eject via `scripts/self-eject.sh` |
@@ -52,7 +52,7 @@ Examples:
 - “Use `safe-refactor` to divide this platform replacement into independently verifiable vertical slices.”
 - “Use `review-evidence` to freeze acceptance scope and prepare review evidence for this high-risk change.”
 
-> Detailed cognitive model assignments, multi-agent orchestration rules, and worktree leases live in [`agent-team`](agent-team/SKILL.md) as the single source of truth.
+> Detailed cognitive model assignments, model behavioral counter-bias profiles, multi-agent orchestration rules, and worktree leases live in [`agent-team`](agent-team/SKILL.md) as the single source of truth.
 
 ## Companion User-Level `AGENTS.md`
 

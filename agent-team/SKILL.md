@@ -12,7 +12,7 @@ description: Coordinate parallel agents, two-tier domain leads, bounded task con
 - Delegate only independent, cross-boundary workstreams (3+ modules) whose payoff exceeds coordination cost; keep single-file edits, localized fixes, and routine planning in one session.
 - Root-only delegation is default. Hierarchical delegation needs explicit authorization, caps at depth 2 (Root → Domain Leads → Leaf Workers), and forbids recursive leaf spawning.
 - Separate Control Plane (contract locking, slicing, black-box acceptance, asset retirement) from Data Plane (leaf edits, decentralized scratch ports/envs, internal harness fixes).
-- Enforce an Anti-Bureaucracy Ratchet: meta-work only de-risks delivery (zero persistent closeout manifests or ceremonial files). If consecutive commits stall on harness or review loops instead of product code, halt parallel dispatch and collapse to a direct runner.
+- Enforce an Anti-Bureaucracy Ratchet: meta-work only de-risks delivery (zero persistent closeout manifests or ceremonial files). If consecutive commits—or more than two review rounds / 45+ minutes with zero product commits—stall on harness, documentation, or review loops instead of advancing product behavior, halt the loop, exercise controller adjudication, and collapse to a direct runner.
 
 ## Two-Tier Orchestration
 
@@ -21,7 +21,7 @@ description: Coordinate parallel agents, two-tier domain leads, bounded task con
 3. **Leaf Workers (Tier 3):** Execute one bounded contract in a dedicated worktree with full local autonomy; zero recursive delegation.
 4. **Advisory Hotline:** Consult a read-only advisor for invariant checks (non-blocking) or deep concurrency and protocol deadlocks; tactical leads retain full control.
 5. **Cascading Digest & Worktree Lifecycle:** Leaves report structured manifests (`git diff --stat`, commands, exit codes, summary) to Leads; Leads report milestone digests to Root. Delete leaf worktrees/branches on domain merge; tag and retire domain worktrees on mainline merge.
-6. **Circuit Breakers:** Halt and re-adjudicate when two consecutive leaf attempts fail or oscillate; reboot into a clean-room session on context poisoning rather than compounding errors.
+6. **Circuit Breakers:** Halt and re-adjudicate when two consecutive leaf attempts fail or oscillate, or before a slice or milestone enters a third automated review round; keep planning and specification milestones to at most one read-only architecture check instead of multi-round blocking coding-model reviews. Reboot into a clean-room session on context poisoning rather than compounding errors.
 
 ## Bind Workers by Task Contract
 
@@ -56,3 +56,12 @@ Apply these defaults only when the user leaves model or effort unspecified; resp
 | Copywriting & marketing | `antigravity/gemini-4-hydrogen` | `medium` | Natural human tone; zero code-defense boilerplate. |
 | Primary code implementation | `pi/openai-codex/gpt-6.2-sol` | `high` | Vertical slice TDD, non-trivial features, and complex refactoring. |
 | Repetitive tasks & metadata | `pi/openai-codex/gpt-6.1-terra` | `low` | Boilerplate, mechanical edits, commit messages, and metadata. Equivalent alternative: `codebuddy/deepseek-v4.1-flash` (this tier only). |
+
+## Model Behavioral Profiles and Counter-Bias Rules
+
+Every model family carries systematic biases alongside its strengths. When mixing model families across orchestration, implementation, and review, apply explicit counter-bias guardrails instead of treating any single model's verdict as infallible:
+
+| Model Family | Core Strengths | Systematic Failure Modes | Orchestrator Counter-Bias Rules |
+| --- | --- | --- | --- |
+| Codex / Astra / Sol (`gpt-6.2-astra`, `gpt-6.2-sol`) | High-precision execution under locked specs; catching real invariant, concurrency, and type bugs. | Over-conservative formalism: fixating on 0.01% edge cases, preserving phantom backward-compatibility shims on unreleased systems, inventing non-architectural procedural gates, and self-testing temporary harnesses. | Confine to locked-contract implementation or non-blocking read-only advisory (`review-evidence` caps blocking authority). Audit outputs actively to prune legacy shims, micro-subclass bloat, and defensive padding. |
+| Gemini Orchestrators (`gemini-4-neon`, `gemini-4-carbon`, `gemini-4-hydrogen`) | Holistic system architecture, decisive green-field schema collapse, fast convergence without defensive bloat. | Two opposing risks: (1) silent omissions or skipped requirements when unverified against an explicit checklist; (2) submissive deference to strict reviewers—blindly patching toward `APPROVE` and surrendering scope control on `REJECT`. | Verify every deliverable against an exhaustive completion checklist before closeout. When receiving reviewer `REJECT` findings, adjudicate severity first and exercise orchestrator veto over out-of-scope, ceremonial, or throwaway-fixture nits. |
