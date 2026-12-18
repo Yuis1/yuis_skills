@@ -52,8 +52,8 @@ description: 组织与协调多智能体并行工作、二级领域领队、有�
 | 规划顾问与深水区排障 | `pi/openai-codex/gpt-6.3-astra` | `high` | 不变量参考（非阻塞）及深水区并发/协议死锁只读顾问，不移交主控权。 |
 | 一级总控与复杂领域领队 | `antigravity/gemini-4-neon` | `high` | 备选 `antigravity/gemini-4-carbon`。负责契约锁定、领域拆解与里程碑集成。 |
 | 架构审查、规划与切片拆解 | `antigravity/gemini-4-neon` | `high` | 备选 `antigravity/gemini-4-carbon`。修剪偶发复杂度，拆出 3~6 个绑定单命令 E2E 的契约。 |
-| 简单协调、UX 走查、PRD 与调研 | `antigravity/gemini-4-hydrogen` | `high` | 轻量领域协调、独立会话 UX 走查、产品文档与长文本综合分析。 |
-| 文案撰写与宣发 | `antigravity/gemini-4-hydrogen` | `medium` | 自然人类语气，无代码防御样板。 |
+| 简单协调、UX 走查、PRD 与调研 | `antigravity/gemini-helium` | `high` | 轻量领域协调、独立会话 UX 走查、产品文档与长文本综合分析。 |
+| 文案撰写与宣发 | `antigravity/gemini-helium` | `medium` | 自然人类语气，无代码防御样板。 |
 | 核心业务代码实现 | `antigravity/gemini-4-neon` | `xhigh` | 纵向切片 TDD、核心业务开发与复杂重构（不再默认使用 `gpt-6.2-sol`；仅当宿主启动器暂拒 `xhigh` 时临时回退 `high`）。 |
 | 重复性任务与元数据 | `pi/openai-codex/gpt-6.1-terra` | `low` | 样板代码、机械编辑、提交信息与元数据；同级备选仅此层可用 `codebuddy/deepseek-v4.1-flash`。 |
 
@@ -64,4 +64,4 @@ description: 组织与协调多智能体并行工作、二级领域领队、有�
 | 模型家族 | 核心优势 | 系统性跑偏风险 | 编排与反制规则（主控必守） |
 | --- | --- | --- | --- |
 | Codex / Astra（`gpt-6.3-astra`；`gpt-6.2-sol` 已退出默认编码位） | 契约锁死后的高精度形式化建模；擅长捕获真实不变量、并发与类型缺陷。 | 过度保守与形式主义：容易陷入 0.01% 边缘场景、为未上线系统保留历史兼容垫片、发明非架构过程门控，以及对临时测试夹具搞自证挑刺。 | 限定在顶层形式化建模或非阻塞只读顾问（按 `review-evidence` 约束阻塞权限）。主控须主动审计其产出，果断裁剪冗余兼容垫片、微粒子类膨胀与过度防御代码。 |
-| Gemini 编排与编码系（`gemini-4-neon`、`gemini-4-carbon`、`gemini-4-hydrogen`） | 全局架构视野强、绿地架构坍缩果断、收敛快且不易陷入过度防御；由 `gemini-4-neon`（`xhigh`）承担核心业务代码实现。 | 两种对立风险：① 缺乏逐项清单核对时容易静默遗漏需求或跳过细节验证；② 面对严格外部审查时容易盲目顺从——为追 `APPROVE` 不断打补丁，在 `REJECT` 面前交出范围主控权。 | 收口前必须对照详尽交付清单与真实执行检查逐项核验以防遗漏。收到审查 `REJECT` 时须先按严重度裁决，对越界扩圈、未上线仪式感或临时夹具吹毛求疵果断行使主控否决权。 |
+| Gemini 编排与编码系（`gemini-4-neon`、`gemini-4-carbon`、`gemini-helium`） | 全局架构视野强、绿地架构坍缩果断、收敛快且不易陷入过度防御；由 `gemini-4-neon`（`xhigh`）承担核心业务代码实现。 | 两种对立风险：① 缺乏逐项清单核对时容易静默遗漏需求或跳过细节验证；② 面对严格外部审查时容易盲目顺从——为追 `APPROVE` 不断打补丁，在 `REJECT` 面前交出范围主控权。 | 收口前必须对照详尽交付清单与真实执行检查逐项核验以防遗漏。收到审查 `REJECT` 时须先按严重度裁决，对越界扩圈、未上线仪式感或临时夹具吹毛求疵果断行使主控否决权。 |
